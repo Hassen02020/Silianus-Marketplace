@@ -7,8 +7,8 @@ import { can } from './rbac.ts'
 import { seedDB } from './seed.ts'
 import type { AdminUser, DB, Perm, Result } from './types.ts'
 
-const DB_KEY = 'sil_admin_db_v1'; const SESSION_KEY = 'sil_admin_session'
-const ARR = ['users', 'sellers', 'products', 'categories', 'customers', 'orders', 'stockMovements', 'coupons', 'campaigns', 'reviews', 'claims', 'content', 'audit'] as const
+const DB_KEY = 'sil_admin_db_v2'; const SESSION_KEY = 'sil_admin_session'
+const ARR = ['users', 'suppliers', 'purchaseOrders', 'lots', 'products', 'categories', 'customers', 'orders', 'stockMovements', 'coupons', 'campaigns', 'reviews', 'claims', 'content', 'audit'] as const
 
 /** Charge la base mémorisée ; toute donnée absente, d'une autre version ou structurellement invalide est écartée au profit du jeu de démonstration. */
 export function loadDB(): DB {
@@ -18,9 +18,9 @@ export function loadDB(): DB {
   const repair = (): DB => { const d = seedDB(); saveDB(d); return d }   // donnée présente mais invalide : on repart du jeu de démonstration ET on répare le stockage
   try {
     const d = JSON.parse(raw) as DB
-    if (!d || d.version !== 1 || typeof d.seq !== 'number' || !d.settings || typeof d.settings !== 'object' || d.settings.onlinePaymentsEnabled !== false) return repair()
+    if (!d || d.version !== 2 || typeof d.seq !== 'number' || !d.settings || typeof d.settings !== 'object' || d.settings.onlinePaymentsEnabled !== false) return repair()
     for (const k of ARR) if (!Array.isArray(d[k])) return repair()
-    if (!d.translations || typeof d.translations !== 'object' || !d.translations.fr || !d.translations.ar || !d.payouts || typeof d.payouts !== 'object') return repair()
+    if (!d.translations || typeof d.translations !== 'object' || !d.translations.fr || !d.translations.ar) return repair()
     if (!d.users.some((u) => u.role === 'super_admin' && u.active)) return repair()
     return d
   } catch { return repair() }
@@ -62,7 +62,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   }, [])
   const login = useCallback((id: string) => { setSession(id); setUid(id) }, [])
   const logout = useCallback(() => { setSession(null); setUid(null) }, [])
-  const view = useMemo(() => (user ? visible(db, user) : visible(db, { id: '', name: '', email: '', role: 'vendor', active: true })), [db, user])
+  const view = useMemo(() => (user ? visible(db, user) : visible(db)), [db, user])
   const money = useCallback((n: number) => new Intl.NumberFormat(lang === 'ar' ? 'ar-TN-u-nu-latn' : 'fr-TN', { minimumFractionDigits: 3, maximumFractionDigits: 3 }).format(n / 1000) + (lang === 'ar' ? ' د.ت' : ' TND'), [lang])
   const date = useCallback((iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : new Intl.DateTimeFormat(lang === 'ar' ? 'ar-TN-u-nu-latn' : 'fr-FR', { dateStyle: 'medium', timeStyle: iso.length > 10 ? 'short' : undefined, timeZone: 'UTC' }).format(d) }, [lang])
   const value = useMemo<AdminCtx>(() => ({ db, view, user, ta, can: (p) => can(user, p), login, logout, run, toast, say, money, date }), [db, view, user, ta, login, logout, run, toast, say, money, date])

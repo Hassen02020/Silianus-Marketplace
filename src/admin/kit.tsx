@@ -7,7 +7,7 @@ import type { Result } from './types.ts'
 
 const TONES: Record<string, string> = { ok: 'bg-olive-soft text-ok', warn: 'bg-[#F6E8C8] text-warn', err: 'bg-[#F4DCD6] text-err', mute: 'bg-beige-soft text-brown-soft' }
 export const Badge = ({ tone = 'mute', children }: { tone?: 'ok' | 'warn' | 'err' | 'mute'; children: ReactNode }) => <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${TONES[tone]}`}>{children}</span>
-export const toneOf = (s: string): 'ok' | 'warn' | 'err' | 'mute' => (['delivered', 'collected', 'published', 'approved', 'resolved', 'verified', 'ok'].includes(s) ? 'ok' : ['new', 'pending', 'pending_review', 'open', 'in_progress', 'preparing', 'confirmed', 'shipped'].includes(s) ? 'warn' : ['cancelled', 'returned', 'rejected', 'suspended', 'denied', 'refunded'].includes(s) ? 'err' : 'mute')
+export const toneOf = (s: string): 'ok' | 'warn' | 'err' | 'mute' => (['delivered', 'collected', 'published', 'approved', 'resolved', 'verified', 'received', 'ok'].includes(s) ? 'ok' : ['new', 'pending', 'pending_review', 'open', 'in_progress', 'preparing', 'confirmed', 'shipped', 'ordered', 'partial'].includes(s) ? 'warn' : ['cancelled', 'returned', 'rejected', 'suspended', 'denied', 'refunded'].includes(s) ? 'err' : 'mute')
 
 export function Card({ title, children, actions, className = '' }: { title?: ReactNode; children: ReactNode; actions?: ReactNode; className?: string }) {
   return <section className={`rounded-lg border border-line bg-white p-4 shadow-card ${className}`}>{(title || actions) && <div className="mb-3 flex flex-wrap items-center justify-between gap-2">{title && <h2 className="text-lg">{title}</h2>}{actions}</div>}{children}</section>

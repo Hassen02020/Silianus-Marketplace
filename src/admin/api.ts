@@ -1,15 +1,15 @@
-// Couche « API » SIMULÉE du back-office : chaque lecture/écriture passe ici. Elle applique les permissions, l'isolation des vendeurs,
-// les règles métier et la validation, puis journalise. Module PUR (aucun accès au navigateur) : testé sous Node.
+// Couche « API » SIMULÉE du back-office (modèle de REVENTE : fournisseurs, achats, réceptions, lots, marges) : chaque lecture/écriture passe ici.
+// Elle applique les permissions, les règles métier et la validation, puis journalise. Module PUR (aucun accès au navigateur) : testé sous Node.
 // ATTENTION : exécutée côté client, elle démontre le modèle de règles ; elle ne constitue PAS une sécurité. En production, ces mêmes
 // règles doivent être appliquées par le serveur et par la base de données.
-import { can, isScoped, ownsSeller } from './rbac.ts'
+import { can } from './rbac.ts'
 import { toCsv } from './csv.ts'
 import { seedDB } from './seed.ts'
 import { dict } from '../i18n.ts'
 import { governorates } from '../data.ts'
 import { EVIDENCE_KINDS, originStatus } from '../origin.ts'
 import type { Evidence } from '../origin.ts'
-import type { AProduct, AuditEntry, Coupon, Ctx, DB, Order, OrderStatus, Perm, ProductStatus, Result, Role } from './types.ts'
+import type { AuditEntry, Coupon, Ctx, DB, Lot, Order, OrderStatus, Perm, ProductStatus, PurchaseLine, Result, Role } from './types.ts'
 
 type Rec = Record<string, unknown>
 type Fail = { __fail: true; code: 'forbidden' | 'invalid' | 'not_found' | 'conflict'; message: string; fields?: Record<string, string> }
@@ -27,10 +27,6 @@ const int = (v: unknown, f: string, min: number, max: number): number => {
   if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > max) return fail('invalid', `${f} : entier entre ${min} et ${max}`, { [f]: `entier entre ${min} et ${max}` })
   return v
 }
-const num = (v: unknown, f: string, min: number, max: number): number => {
-  if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) return fail('invalid', `${f} : nombre entre ${min} et ${max}`, { [f]: `nombre entre ${min} et ${max}` })
-  return v
-}
 const isoDay = (v: unknown, f: string): string => { const t = str(v, f, 10, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(t) || Number.isNaN(Date.parse(t))) fail('invalid', `${f} : date AAAA-MM-JJ`, { [f]: 'date AAAA-MM-JJ' }); return t }
 const oneOf = <T extends string>(v: unknown, f: string, list: readonly T[]): T => { if (typeof v !== 'string' || !list.includes(v as T)) fail('invalid', `${f} : valeur non autorisée`, { [f]: 'valeur non autorisée' }); return v as T }
 const rec = (v: unknown): Rec => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Rec) : fail('invalid', 'Données invalides'))
@@ -45,7 +41,8 @@ export const orderTotal = (o: Order) => orderSubtotal(o) - o.discount + o.shippi
 export const ACTION_PERM: Record<string, Perm> = {
   'orders.setStatus': 'orders.update', 'orders.cancel': 'orders.cancel', 'orders.export': 'orders.export',
   'products.save': 'products.edit', 'products.setStatus': 'products.edit', 'products.setOrigin': 'products.origin', 'stock.adjust': 'stock.adjust', 'categories.save': 'categories.edit',
-  'sellers.review': 'sellers.review', 'sellers.suspend': 'sellers.review', 'sellers.reinstate': 'sellers.review', 'sellers.setCommission': 'sellers.commission', 'payouts.markPaid': 'payouts.manage',
+  'suppliers.review': 'suppliers.review', 'suppliers.suspend': 'suppliers.review', 'suppliers.reinstate': 'suppliers.review',
+  'purchases.save': 'purchases.edit', 'purchases.order': 'purchases.edit', 'purchases.cancel': 'purchases.edit', 'purchases.receive': 'purchases.receive',
   'shipping.setFee': 'shipping.edit', 'settings.save': 'settings.edit', 'coupons.save': 'promotions.edit', 'coupons.toggle': 'promotions.edit', 'coupons.delete': 'promotions.edit',
   'campaigns.save': 'promotions.edit', 'campaigns.toggle': 'promotions.edit', 'reviews.moderate': 'reviews.moderate', 'claims.update': 'claims.handle',
   'content.save': 'content.edit', 'translations.save': 'translations.edit', 'users.setRole': 'users.manage', 'users.setActive': 'users.manage', 'audit.export': 'audit.view', 'system.reset': 'system.reset',
@@ -55,12 +52,38 @@ const snap = (v: unknown) => JSON.stringify(v)
 const nextId = (db: DB, p: string) => `${p}${++db.seq}`
 const must = <T,>(v: T | undefined, what: string): T => v ?? fail('not_found', `${what} introuvable`)
 const product = (db: DB, slug: unknown) => must(db.products.find((p) => p.slug === slug), 'Produit')
-const ownProduct = (db: DB, ctx: Ctx, slug: unknown): AProduct => { const p = product(db, slug); if (!ownsSeller(ctx.user, p.sellerId)) fail('forbidden', 'Ce produit appartient à un autre producteur'); return p }
+const fefo = (a: Lot, b: Lot) => a.expiry.localeCompare(b.expiry) || a.receivedOn.localeCompare(b.receivedOn) || a.id.localeCompare(b.id)
+/** Mouvement de stock au niveau du LOT. Sorties : premier périmé, premier sorti (FEFO), une écriture par lot consommé. Entrées (retour, annulation, ajustement positif) : limitées aux sorties enregistrées. Invariants : stock = Σ mouvements = Σ quantités restantes des lots. */
 const movement = (db: DB, ctx: Ctx, slug: string, delta: number, reason: DB['stockMovements'][number]['reason'], orderId?: string, note?: string) => {
-  const p = product(db, slug); if (p.stock + delta < 0) fail('conflict', `Stock insuffisant : ${p.stock} en stock, ${delta} demandé`)
-  p.stock += delta; db.stockMovements.push({ id: nextId(db, 'mv'), slug, delta, reason, orderId, by: ctx.user.id, at: ctx.now, note })
+  const p = product(db, slug); if (!Number.isInteger(delta) || delta === 0) fail('invalid', 'Variation de stock invalide')
+  if (p.stock + delta < 0) fail('conflict', `Stock insuffisant : ${p.stock} en stock, ${delta} demandé`)
+  const lots = db.lots.filter((l) => l.slug === slug).sort(fefo)
+  if (delta < 0) {
+    let need = -delta
+    for (const l of lots.filter((x) => x.qtyRemaining > 0)) { if (need === 0) break; const take = Math.min(l.qtyRemaining, need); l.qtyRemaining -= take; need -= take; db.stockMovements.push({ id: nextId(db, 'mv'), slug, delta: -take, reason, orderId, lotId: l.id, by: ctx.user.id, at: ctx.now, note }) }
+    if (need > 0) fail('conflict', 'Lots insuffisants pour ce mouvement')
+  } else {
+    // Entrée (annulation, retour, ajustement positif) : uniquement dans la limite des sorties déjà enregistrées (qtyReceived − qtyRemaining) ;
+    // lots de la commande d'origine d'abord, puis lot le plus récent. Toute augmentation réelle du stock passe par un bon d'achat et une réception.
+    let need = delta; const used = orderId ? db.stockMovements.filter((m) => m.slug === slug && m.orderId === orderId && m.reason === 'order' && m.lotId).map((m) => m.lotId) : []
+    const pref = [...lots].sort((a, b) => Number(used.includes(b.id)) - Number(used.includes(a.id)) || fefo(b, a))
+    for (const l of pref) { if (need === 0) break; const put = Math.min(l.qtyReceived - l.qtyRemaining, need); if (put <= 0) continue; l.qtyRemaining += put; need -= put; db.stockMovements.push({ id: nextId(db, 'mv'), slug, delta: put, reason, orderId, lotId: l.id, by: ctx.user.id, at: ctx.now, note }) }
+    if (need > 0) fail('conflict', `Entrée impossible : ${need} unité(s) au-delà des sorties enregistrées ; utilisez un bon d’achat et une réception`)
+  }
+  p.stock += delta
 }
 const activeSuperAdmins = (db: DB) => db.users.filter((u) => u.role === 'super_admin' && u.active).length
+
+const poLines = (db: DB, supplierId: string, raw: unknown): PurchaseLine[] => {
+  const arr = Array.isArray(raw) ? raw : fail('invalid', 'lines : liste attendue', { lines: 'liste attendue' }); if (arr.length < 1 || arr.length > 30) fail('invalid', 'lines : 1 à 30 lignes', { lines: '1 à 30 lignes' })
+  const seen = new Set<string>()
+  return arr.map((l: unknown, n: number) => {
+    const r = rec(l); const slug = str(r.slug, `lines.${n}.slug`, 1, 60); const p = product(db, slug)
+    if (p.supplierId !== supplierId) fail('conflict', `Le produit ${slug} n’est pas lié à ce fournisseur`)
+    if (seen.has(slug)) fail('invalid', `lines.${n}.slug : doublon`, { [`lines.${n}.slug`]: 'doublon' }); seen.add(slug)
+    return { slug, qty: int(r.qty, `lines.${n}.qty`, 1, 100000), unitCost: int(r.unitCost, `lines.${n}.unitCost`, 100, 10_000_000), received: 0 }
+  })
+}
 
 const H: Record<string, (db: DB, ctx: Ctx, i: Rec) => Out> = {
   'orders.setStatus': (db, ctx, i) => {
@@ -87,24 +110,22 @@ const H: Record<string, (db: DB, ctx: Ctx, i: Rec) => Out> = {
     const formats = fm.map((f: unknown, n: number) => { const r = rec(f); const id = str(r.id, `formats.${n}.id`, 1, 8); if (!/^[a-z0-9]+$/.test(id)) fail('invalid', `formats.${n}.id : a-z 0-9`, { [`formats.${n}.id`]: 'a-z 0-9' }); return { id, labelFr: str(r.labelFr, `formats.${n}.labelFr`, 1, 40), labelAr: str(r.labelAr, `formats.${n}.labelAr`, 1, 40), price: int(r.price, `formats.${n}.price`, 100, 10_000_000) } })
     if (new Set(formats.map((f) => f.id)).size !== formats.length) fail('invalid', 'formats : identifiants en double', { formats: 'identifiants en double' })
     if (i.slug) {
-      const p = ownProduct(db, ctx, i.slug); const before = snap({ nameFr: p.nameFr, nameAr: p.nameAr, category: p.category, formats: p.formats })
+      const p = product(db, i.slug); const before = snap({ nameFr: p.nameFr, nameAr: p.nameAr, category: p.category, formats: p.formats })
       p.nameFr = nameFr; p.nameAr = nameAr; p.category = cat.id; p.formats = formats; p.updatedAt = ctx.now
-      if (isScoped(ctx.user) && p.status === 'published') p.status = 'pending_review'   // une modification vendeur repasse en revue
       return { data: p.slug, entity: 'product', entityId: p.slug, summary: 'Produit modifié', before, after: snap({ nameFr, nameAr, category: cat.id, formats }) }
     }
-    const sellerId = isScoped(ctx.user) ? ctx.user.sellerId ?? '' : str(i.sellerId, 'sellerId', 1, 20); must(db.sellers.find((s) => s.id === sellerId), 'Producteur')
-    if (!ownsSeller(ctx.user, sellerId)) fail('forbidden', 'Création pour un autre producteur interdite')
+    const supplierId = str(i.supplierId, 'supplierId', 1, 20); must(db.suppliers.find((s) => s.id === supplierId), 'Fournisseur')
     let slug = slugify(nameFr); let n = 2; while (db.products.some((p) => p.slug === slug)) slug = `${slugify(nameFr)}-${n++}`
-    db.products.push({ slug, sellerId, category: cat.id, nameFr, nameAr, status: 'draft', stock: 0, formats, origin: { place: null, evidence: [] }, updatedAt: ctx.now })
+    db.products.push({ slug, supplierId, category: cat.id, nameFr, nameAr, status: 'draft', stock: 0, formats, origin: { place: null, evidence: [] }, updatedAt: ctx.now })
     return { data: slug, entity: 'product', entityId: slug, summary: 'Produit créé (brouillon)', after: snap({ nameFr, nameAr, category: cat.id }) }
   },
   'products.setStatus': (db, ctx, i) => {
-    const p = ownProduct(db, ctx, i.slug); const to = oneOf(i.to, 'to', ['draft', 'pending_review', 'published', 'archived'] as const)
+    const p = product(db, i.slug); const to = oneOf(i.to, 'to', ['draft', 'pending_review', 'published', 'archived'] as const)
     if (to === 'published' && !can(ctx.user, 'products.publish')) fail('forbidden', 'La publication est réservée aux rôles autorisés')
     if (to === p.status) fail('conflict', 'Statut inchangé')
     if (to === 'pending_review' && p.status !== 'draft') fail('conflict', 'Seul un brouillon peut être soumis à la revue')
     if (to === 'published') {
-      const s = must(db.sellers.find((x) => x.id === p.sellerId), 'Producteur'); if (s.status !== 'approved') fail('conflict', `Publication impossible : producteur ${s.status === 'pending' ? 'non encore validé' : s.status}`)
+      const s = must(db.suppliers.find((x) => x.id === p.supplierId), 'Fournisseur'); if (s.status !== 'approved') fail('conflict', `Publication impossible : fournisseur ${s.status === 'pending' ? 'non encore qualifié' : s.status}`)
       if (!p.nameFr.trim() || !p.nameAr.trim()) fail('conflict', 'Publication impossible : noms FR et AR requis')
       if (!p.formats.some((f) => f.price > 0)) fail('conflict', 'Publication impossible : aucun prix')
       if (!db.categories.some((c) => c.id === p.category && c.active)) fail('conflict', 'Publication impossible : catégorie inactive')
@@ -121,7 +142,7 @@ const H: Record<string, (db: DB, ctx: Ctx, i: Rec) => Out> = {
     return { data: after, entity: 'product', entityId: p.slug, summary: `Origine : ${before} → ${after} (${evidence.length} justificatifs)`, before, after }
   },
   'stock.adjust': (db, ctx, i) => {
-    const p = ownProduct(db, ctx, i.slug); const delta = int(i.delta, 'delta', -10000, 10000); if (delta === 0) fail('invalid', 'delta : non nul', { delta: 'non nul' })
+    const p = product(db, i.slug); const delta = int(i.delta, 'delta', -10000, 10000); if (delta === 0) fail('invalid', 'delta : non nul', { delta: 'non nul' })
     const note = str(i.note, 'note', 3, 120); const before = p.stock; movement(db, ctx, p.slug, delta, 'adjust', undefined, note)
     return { entity: 'stock', entityId: p.slug, summary: `Ajustement ${delta > 0 ? '+' : ''}${delta} (${note})`, before, after: p.stock }
   },
@@ -132,39 +153,71 @@ const H: Record<string, (db: DB, ctx: Ctx, i: Rec) => Out> = {
     if (c) { if (c.active && !active && db.products.some((p) => p.category === id && p.status === 'published')) fail('conflict', 'Désactivation impossible : des produits publiés utilisent cette catégorie'); const before = snap(c); Object.assign(c, { nameFr, nameAr, active, order }); return { entity: 'category', entityId: id, summary: 'Catégorie modifiée', before, after: snap(c) } }
     db.categories.push({ id, nameFr, nameAr, active, order }); return { entity: 'category', entityId: id, summary: 'Catégorie créée' }
   },
-  'sellers.review': (db, ctx, i) => {
-    const s = must(db.sellers.find((x) => x.id === i.id), 'Producteur'); const decision = oneOf(i.decision, 'decision', ['approve', 'reject'] as const)
-    if (s.status !== 'pending') fail('conflict', 'Seule une candidature en attente peut être examinée')
-    if (decision === 'approve') { const missing = (['producer_card', 'sanitary'] as const).filter((k) => !s.docs.some((d) => d.kind === k && d.provided)); if (missing.length) fail('conflict', `Validation impossible : documents manquants (${missing.join(', ')})`) }
+  'suppliers.review': (db, ctx, i) => {
+    const s = must(db.suppliers.find((x) => x.id === i.id), 'Fournisseur'); const decision = oneOf(i.decision, 'decision', ['approve', 'reject'] as const)
+    if (s.status !== 'pending') fail('conflict', 'Seule une demande de qualification en attente peut être examinée')
+    if (decision === 'approve') { const missing = (['producer_card', 'sanitary'] as const).filter((k) => !s.docs.some((d) => d.kind === k && d.provided)); if (missing.length) fail('conflict', `Qualification impossible : documents manquants (${missing.join(', ')})`) }
     const reason = decision === 'reject' ? str(i.reason, 'reason', 10, 300) : i.reason ? str(i.reason, 'reason', 0, 300) : ''
     s.status = decision === 'approve' ? 'approved' : 'rejected'; s.reviewNote = reason || undefined; s.reviewedBy = ctx.user.id; s.reviewedOn = ctx.now
-    return { entity: 'seller', entityId: s.id, summary: decision === 'approve' ? 'Candidature approuvée' : `Candidature refusée (${reason})`, before: 'pending', after: s.status }
+    return { entity: 'supplier', entityId: s.id, summary: decision === 'approve' ? 'Fournisseur qualifié' : `Qualification refusée (${reason})`, before: 'pending', after: s.status }
   },
-  'sellers.suspend': (db, ctx, i) => {
-    const s = must(db.sellers.find((x) => x.id === i.id), 'Producteur'); const reason = str(i.reason, 'reason', 10, 300)
-    if (s.status !== 'approved') fail('conflict', 'Seul un producteur approuvé peut être suspendu')
+  'suppliers.suspend': (db, ctx, i) => {
+    const s = must(db.suppliers.find((x) => x.id === i.id), 'Fournisseur'); const reason = str(i.reason, 'reason', 10, 300)
+    if (s.status !== 'approved') fail('conflict', 'Seul un fournisseur qualifié peut être suspendu')
     s.status = 'suspended'; s.reviewNote = reason; s.reviewedBy = ctx.user.id; s.reviewedOn = ctx.now
-    let n = 0; for (const p of db.products) if (p.sellerId === s.id && p.status === 'published') { p.status = 'draft'; n++ }   // plus aucun produit publié d'un producteur suspendu
-    return { entity: 'seller', entityId: s.id, summary: `Suspendu (${reason}) ; ${n} produit(s) dépublié(s)`, before: 'approved', after: 'suspended' }
+    let n = 0; for (const p of db.products) if (p.supplierId === s.id && p.status === 'published') { p.status = 'draft'; n++ }   // plus aucun produit publié d'un fournisseur suspendu
+    return { entity: 'supplier', entityId: s.id, summary: `Suspendu (${reason}) ; ${n} produit(s) dépublié(s)`, before: 'approved', after: 'suspended' }
   },
-  'sellers.reinstate': (db, ctx, i) => {
-    const s = must(db.sellers.find((x) => x.id === i.id), 'Producteur'); if (s.status !== 'suspended') fail('conflict', 'Seul un producteur suspendu peut être réactivé')
-    s.status = 'approved'; s.reviewedBy = ctx.user.id; s.reviewedOn = ctx.now; return { entity: 'seller', entityId: s.id, summary: 'Réactivé (produits à republier manuellement)', before: 'suspended', after: 'approved' }
+  'suppliers.reinstate': (db, ctx, i) => {
+    const s = must(db.suppliers.find((x) => x.id === i.id), 'Fournisseur'); if (s.status !== 'suspended') fail('conflict', 'Seul un fournisseur suspendu peut être réactivé')
+    s.status = 'approved'; s.reviewedBy = ctx.user.id; s.reviewedOn = ctx.now; return { entity: 'supplier', entityId: s.id, summary: 'Réactivé (produits à republier manuellement)', before: 'suspended', after: 'approved' }
   },
-  'sellers.setCommission': (db, _ctx, i) => {
-    const s = must(db.sellers.find((x) => x.id === i.id), 'Producteur'); const rate = num(i.rate, 'rate', 0, 40); if (Math.round(rate * 2) !== rate * 2) fail('invalid', 'rate : pas de 0,5', { rate: 'pas de 0,5' })
-    const before = s.commissionRate; s.commissionRate = rate   // n'affecte que les ventes futures : chaque ligne de commande garde le taux appliqué à la vente
-    return { entity: 'seller', entityId: s.id, summary: `Commission ${before} % → ${rate} % (ventes futures)`, before, after: rate }
+  'purchases.save': (db, ctx, i) => {
+    const supplierId = str(i.supplierId, 'supplierId', 1, 20); const s = must(db.suppliers.find((x) => x.id === supplierId), 'Fournisseur')
+    if (s.status !== 'approved') fail('conflict', 'Bon d’achat impossible : fournisseur non qualifié')
+    const lines = poLines(db, supplierId, i.lines); const note = i.note ? str(i.note, 'note', 2, 200) : undefined
+    if (i.id) {
+      const po = must(db.purchaseOrders.find((x) => x.id === i.id), 'Bon d’achat'); if (po.status !== 'draft') fail('conflict', 'Seul un brouillon peut être modifié')
+      if (po.supplierId !== supplierId) fail('conflict', 'Le fournisseur d’un brouillon ne peut pas être changé')
+      const before = snap(po.lines); po.lines = lines; po.note = note; return { data: po.id, entity: 'purchase', entityId: po.id, summary: `Brouillon modifié (${lines.length} ligne(s))`, before, after: snap(lines) }
+    }
+    const id = nextId(db, 'po'); db.purchaseOrders.push({ id, supplierId, status: 'draft', createdAt: ctx.now, createdBy: ctx.user.id, lines, note })
+    return { data: id, entity: 'purchase', entityId: id, summary: `Bon d’achat créé (brouillon, ${lines.length} ligne(s))` }
   },
-  'payouts.markPaid': (db, ctx, i) => {
-    const key = str(i.key, 'key', 3, 40); const p = computePayouts(db).find((x) => x.key === key); if (!p) fail('not_found', 'Reversement introuvable')
-    if (p!.net <= 0) fail('conflict', 'Montant net nul'); if (db.payouts[key]) fail('conflict', 'Déjà payé')
-    db.payouts[key] = { paidAt: ctx.now, by: ctx.user.id }; return { entity: 'payout', entityId: key, summary: `Reversement payé : ${p!.net} millimes`, after: p!.net }
+  'purchases.order': (db, ctx, i) => {
+    const po = must(db.purchaseOrders.find((x) => x.id === i.id), 'Bon d’achat'); if (po.status !== 'draft') fail('conflict', 'Seul un brouillon peut être commandé')
+    const s = must(db.suppliers.find((x) => x.id === po.supplierId), 'Fournisseur'); if (s.status !== 'approved') fail('conflict', 'Commande impossible : fournisseur non qualifié')
+    if (po.lines.length < 1) fail('conflict', 'Bon d’achat vide'); po.status = 'ordered'; po.orderedOn = ctx.now
+    return { entity: 'purchase', entityId: po.id, summary: 'Bon d’achat commandé au fournisseur', before: 'draft', after: 'ordered' }
+  },
+  'purchases.cancel': (db, _ctx, i) => {
+    const po = must(db.purchaseOrders.find((x) => x.id === i.id), 'Bon d’achat'); const reason = str(i.reason, 'reason', 5, 200)
+    if (po.status !== 'draft' && po.status !== 'ordered') fail('conflict', `Annulation impossible depuis le statut ${po.status}`)
+    const from = po.status; po.status = 'cancelled'; po.note = reason; return { entity: 'purchase', entityId: po.id, summary: `Annulé (${reason})`, before: from, after: 'cancelled' }
+  },
+  'purchases.receive': (db, ctx, i) => {
+    const po = must(db.purchaseOrders.find((x) => x.id === i.id), 'Bon d’achat'); if (po.status !== 'ordered' && po.status !== 'partial') fail('conflict', `Réception impossible depuis le statut ${po.status}`)
+    const raw = Array.isArray(i.lines) ? i.lines : fail('invalid', 'lines : liste attendue', { lines: 'liste attendue' }); if (raw.length < 1 || raw.length > 30) fail('invalid', 'lines : 1 à 30 lignes', { lines: '1 à 30 lignes' })
+    const today = ctx.now.slice(0, 10); const seen = new Set<string>(); const lots: Lot[] = []
+    raw.forEach((l: unknown, n: number) => {
+      const r = rec(l); const slug = str(r.slug, `lines.${n}.slug`, 1, 60); const line = must(po.lines.find((x) => x.slug === slug), 'Ligne du bon d’achat'); if (seen.has(slug)) fail('invalid', `lines.${n}.slug : doublon`, { [`lines.${n}.slug`]: 'doublon' }); seen.add(slug)
+      const qty = int(r.qty, `lines.${n}.qty`, 1, 100000); if (qty > line.qty - line.received) fail('conflict', `Quantité supérieure au reste à recevoir pour ${slug} (${line.qty - line.received})`)
+      const lotNo = str(r.lotNo, `lines.${n}.lotNo`, 2, 30); if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(lotNo)) fail('invalid', `lines.${n}.lotNo : A-Z a-z 0-9 . _ / -`, { [`lines.${n}.lotNo`]: 'A-Z a-z 0-9 . _ / -' })
+      const expiry = isoDay(r.expiry, `lines.${n}.expiry`); if (expiry <= today) fail('conflict', `DLC dépassée ou du jour pour ${slug} : réception refusée`)
+      if (db.lots.some((x) => x.slug === slug && x.lotNo === lotNo)) fail('conflict', `N° de lot déjà reçu pour ${slug}`)
+      lots.push({ id: nextId(db, 'lot'), lotNo, slug, supplierId: po.supplierId, poId: po.id, receivedOn: today, expiry, qtyReceived: qty, qtyRemaining: qty, unitCost: line.unitCost })
+    })
+    for (const lot of lots) {
+      const p = product(db, lot.slug); db.lots.push(lot); p.stock += lot.qtyReceived; po.lines.find((x) => x.slug === lot.slug)!.received += lot.qtyReceived
+      db.stockMovements.push({ id: nextId(db, 'mv'), slug: lot.slug, delta: lot.qtyReceived, reason: 'receipt', lotId: lot.id, by: ctx.user.id, at: ctx.now, note: `${po.id} · lot ${lot.lotNo}` })
+    }
+    const from = po.status; po.status = po.lines.every((l) => l.received >= l.qty) ? 'received' : 'partial'
+    return { data: lots.map((l) => l.id), entity: 'purchase', entityId: po.id, summary: `Réception de ${lots.length} lot(s) : ${from} → ${po.status}`, before: from, after: po.status }
   },
   'shipping.setFee': (db, _ctx, i) => { const g = oneOf(i.gov, 'gov', governorates.map((x) => x.id)); const fee = int(i.fee, 'fee', 0, 100_000); const before = db.settings.fees[g]; db.settings.fees[g] = fee; return { entity: 'shipping', entityId: g, summary: `Frais ${before} → ${fee} millimes`, before, after: fee } },
   'settings.save': (db, _ctx, i) => {
     if (i.onlinePaymentsEnabled === true) fail('conflict', 'Le paiement en ligne ne peut pas être activé : aucun prestataire validé')
-    const before = snap(db.settings); db.settings.freeShippingFrom = int(i.freeShippingFrom, 'freeShippingFrom', 0, 10_000_000); db.settings.defaultCommission = num(i.defaultCommission, 'defaultCommission', 0, 40); db.settings.codEnabled = i.codEnabled === true
+    const before = snap(db.settings); db.settings.freeShippingFrom = int(i.freeShippingFrom, 'freeShippingFrom', 0, 10_000_000); db.settings.codEnabled = i.codEnabled === true
     return { entity: 'settings', entityId: '-', summary: 'Paramètres modifiés', before, after: snap(db.settings) }
   },
   'coupons.save': (db, _ctx, i) => {
@@ -209,11 +262,10 @@ const H: Record<string, (db: DB, ctx: Ctx, i: Rec) => Out> = {
     return { entity: 'translation', entityId: `${lang}:${key}`, summary: 'Traduction modifiée', before, after: value }
   },
   'users.setRole': (db, ctx, i) => {
-    const u = must(db.users.find((x) => x.id === i.id), 'Utilisateur'); const role = oneOf(i.role, 'role', ['super_admin', 'admin', 'catalog_manager', 'order_manager', 'commercial_manager', 'vendor'] as readonly Role[])
+    const u = must(db.users.find((x) => x.id === i.id), 'Utilisateur'); const role = oneOf(i.role, 'role', ['super_admin', 'admin', 'catalog_manager', 'order_manager', 'commercial_manager', 'purchasing_manager'] as readonly Role[])
     if (u.id === ctx.user.id) fail('conflict', 'Vous ne pouvez pas modifier votre propre rôle')
     if (u.role === 'super_admin' && role !== 'super_admin' && u.active && activeSuperAdmins(db) <= 1) fail('conflict', 'Il doit rester au moins un Super Admin actif')
-    let sellerId: string | undefined; if (role === 'vendor') { sellerId = str(i.sellerId, 'sellerId', 1, 20); must(db.sellers.find((s) => s.id === sellerId && s.status === 'approved'), 'Producteur approuvé') }
-    const before = u.role; u.role = role; u.sellerId = sellerId; return { entity: 'user', entityId: u.id, summary: `Rôle ${before} → ${role}`, before, after: role }
+    const before = u.role; u.role = role; return { entity: 'user', entityId: u.id, summary: `Rôle ${before} → ${role}`, before, after: role }
   },
   'users.setActive': (db, ctx, i) => {
     const u = must(db.users.find((x) => x.id === i.id), 'Utilisateur'); const active = i.active === true
@@ -246,36 +298,36 @@ export function exec(db0: DB, ctx: Ctx, action: string, input: unknown): Result 
   }
 }
 
-/* ---------- Lectures : isolation par rôle ---------- */
-/** Vue du DB autorisée pour l'utilisateur : un vendeur ne voit que ses données, et jamais les données personnelles des clients. */
-export function visible(db: DB, user: Ctx['user']): DB {
-  if (!isScoped(user)) return db
-  const sid = user.sellerId ?? '__none__'; const slugs = new Set(db.products.filter((p) => p.sellerId === sid).map((p) => p.slug))
-  const orders = db.orders.filter((o) => o.lines.some((l) => l.sellerId === sid)).map((o) => ({ ...o, lines: o.lines.filter((l) => l.sellerId === sid), discount: 0, shipping: 0, payment: { ...o.payment }, customerId: '' }))
-  return { ...db, users: [], sellers: db.sellers.filter((s) => s.id === sid), products: db.products.filter((p) => p.sellerId === sid), customers: [], orders, stockMovements: db.stockMovements.filter((m) => slugs.has(m.slug)), coupons: [], campaigns: [], reviews: [], claims: [], content: [], translations: { fr: {}, ar: {} }, audit: [], payouts: Object.fromEntries(Object.entries(db.payouts).filter(([k]) => k.startsWith(sid + '|'))) }
-}
+/* ---------- Lectures ---------- */
+/** Vue du DB autorisée pour l'utilisateur. Modèle de revente : plus d'isolation par vendeur ; les droits d'accès sont portés par les permissions des sections. */
+export function visible(db: DB, user?: Ctx['user']): DB { void user; return db }
 
-/* ---------- Calculs ---------- */
-export interface Payout { key: string; sellerId: string; month: string; gross: number; commission: number; net: number; orders: number }
-/** Reversements dus : commandes livrées ET encaissées, groupées par producteur et par mois de livraison. Commission = taux figé sur chaque ligne, arrondie par ligne. */
-export function computePayouts(db: DB): Payout[] {
-  const map = new Map<string, Payout>()
+/* ---------- Calculs : marges, valeur de stock, tableau de bord ---------- */
+export interface MarginRow { slug: string; qty: number; revenue: number; cost: number; margin: number; pct: number }
+const pct1 = (margin: number, revenue: number) => (revenue > 0 ? Math.round((margin * 1000) / revenue) / 10 : 0)
+/** Marge brute RÉALISÉE : commandes livrées ET encaissées. Marge = Σ (prix de vente − coût d'achat figé) × quantité. Les coûts de démonstration ne sont pas des coûts réels. */
+export function computeMargins(db: DB): { rows: MarginRow[]; totals: Omit<MarginRow, 'slug'>; stockValue: number } {
+  const map = new Map<string, MarginRow>()
   for (const o of db.orders) {
     if (o.status !== 'delivered' || o.payment.status !== 'collected') continue
-    const at = [...o.history].reverse().find((h) => h.to === 'delivered')?.at ?? o.createdAt; const month = at.slice(0, 7)
-    for (const l of o.lines) { const k = `${l.sellerId}|${month}`; const p = map.get(k) ?? { key: k, sellerId: l.sellerId, month, gross: 0, commission: 0, net: 0, orders: 0 }; const g = l.unit * l.qty; p.gross += g; p.commission += Math.round((g * l.rate) / 100); p.net = p.gross - p.commission; map.set(k, p) }
+    for (const l of o.lines) { const r = map.get(l.slug) ?? { slug: l.slug, qty: 0, revenue: 0, cost: 0, margin: 0, pct: 0 }; r.qty += l.qty; r.revenue += l.unit * l.qty; r.cost += l.cost * l.qty; map.set(l.slug, r) }
   }
-  for (const p of map.values()) p.orders = db.orders.filter((o) => o.status === 'delivered' && o.payment.status === 'collected' && [...o.history].reverse().find((h) => h.to === 'delivered')?.at.slice(0, 7) === p.month && o.lines.some((l) => l.sellerId === p.sellerId)).length
-  return [...map.values()].sort((a, b) => (a.month === b.month ? a.sellerId.localeCompare(b.sellerId) : b.month.localeCompare(a.month)))
+  const rows = [...map.values()].map((r) => ({ ...r, margin: r.revenue - r.cost, pct: pct1(r.revenue - r.cost, r.revenue) })).sort((a, b) => b.margin - a.margin || a.slug.localeCompare(b.slug))
+  const t = rows.reduce((a, r) => ({ qty: a.qty + r.qty, revenue: a.revenue + r.revenue, cost: a.cost + r.cost }), { qty: 0, revenue: 0, cost: 0 })
+  return { rows, totals: { ...t, margin: t.revenue - t.cost, pct: pct1(t.revenue - t.cost, t.revenue) }, stockValue: db.lots.reduce((a, l) => a + l.qtyRemaining * l.unitCost, 0) }
 }
-export interface Stats { revenue: number; orders: number; byStatus: Record<string, number>; avgBasket: number; pendingSellers: number; lowStock: number; pendingReviews: number; openClaims: number; weekly: { label: string; value: number }[]; top: { slug: string; qty: number; amount: number }[]; commission: number }
-export function stats(dbFull: DB, user: Ctx['user'], now = '2026-12-12T09:00:00.000Z'): Stats {
-  const db = visible(dbFull, user); const live = db.orders.filter((o) => o.status !== 'cancelled' && o.status !== 'returned')
-  const amount = (o: Order) => (isScoped(user) ? o.lines.reduce((a, l) => a + l.unit * l.qty, 0) : orderTotal(o))
+/** Lots non vides dont la DLC est dépassée ou arrive dans `days` jours. */
+export const expiringLots = (db: DB, now: string, days = 60): Lot[] => {
+  const limit = new Date(Date.parse(now.slice(0, 10)) + days * 864e5).toISOString().slice(0, 10)
+  return db.lots.filter((l) => l.qtyRemaining > 0 && l.expiry <= limit).sort((a, b) => a.expiry.localeCompare(b.expiry))
+}
+export interface Stats { revenue: number; orders: number; byStatus: Record<string, number>; avgBasket: number; pendingSuppliers: number; lowStock: number; pendingReviews: number; openClaims: number; expiringLots: number; openPurchases: number; weekly: { label: string; value: number }[]; top: { slug: string; qty: number; amount: number }[]; margin: number }
+export function stats(db: DB, _user?: Ctx['user'], now = '2026-12-12T09:00:00.000Z'): Stats {
+  const live = db.orders.filter((o) => o.status !== 'cancelled' && o.status !== 'returned')
   const byStatus: Record<string, number> = {}; for (const o of db.orders) byStatus[o.status] = (byStatus[o.status] ?? 0) + 1
-  const end = Date.parse(now); const weekly = Array.from({ length: 8 }, (_, k) => { const to = end - (7 - k) * 7 * 864e5, from = to - 7 * 864e5; return { label: new Date(to).toISOString().slice(5, 10), value: live.filter((o) => { const t = Date.parse(o.createdAt); return t > from && t <= to }).reduce((a, o) => a + amount(o), 0) } })
+  const end = Date.parse(now); const weekly = Array.from({ length: 8 }, (_, k) => { const to = end - (7 - k) * 7 * 864e5, from = to - 7 * 864e5; return { label: new Date(to).toISOString().slice(5, 10), value: live.filter((o) => { const t = Date.parse(o.createdAt); return t > from && t <= to }).reduce((a, o) => a + orderTotal(o), 0) } })
   const top = new Map<string, { slug: string; qty: number; amount: number }>(); for (const o of live) for (const l of o.lines) { const t = top.get(l.slug) ?? { slug: l.slug, qty: 0, amount: 0 }; t.qty += l.qty; t.amount += l.unit * l.qty; top.set(l.slug, t) }
-  return { revenue: live.reduce((a, o) => a + amount(o), 0), orders: db.orders.length, byStatus, avgBasket: live.length ? Math.round(live.reduce((a, o) => a + amount(o), 0) / live.length) : 0, pendingSellers: db.sellers.filter((s) => s.status === 'pending').length, lowStock: db.products.filter((p) => p.status === 'published' && p.stock < 8).length, pendingReviews: db.reviews.filter((r) => r.status === 'pending').length, openClaims: db.claims.filter((c) => c.status === 'open' || c.status === 'in_progress').length, weekly, top: [...top.values()].sort((a, b) => b.amount - a.amount).slice(0, 5), commission: live.reduce((a, o) => a + o.lines.reduce((s, l) => s + Math.round((l.unit * l.qty * l.rate) / 100), 0), 0) }
+  return { revenue: live.reduce((a, o) => a + orderTotal(o), 0), orders: db.orders.length, byStatus, avgBasket: live.length ? Math.round(live.reduce((a, o) => a + orderTotal(o), 0) / live.length) : 0, pendingSuppliers: db.suppliers.filter((s) => s.status === 'pending').length, lowStock: db.products.filter((p) => p.status === 'published' && p.stock < 8).length, pendingReviews: db.reviews.filter((r) => r.status === 'pending').length, openClaims: db.claims.filter((c) => c.status === 'open' || c.status === 'in_progress').length, expiringLots: expiringLots(db, now).length, openPurchases: db.purchaseOrders.filter((p) => p.status === 'ordered' || p.status === 'partial').length, weekly, top: [...top.values()].sort((a, b) => b.amount - a.amount).slice(0, 5), margin: computeMargins(db).totals.margin }
 }
 /** Traductions : clés manquantes (vides) ou probablement non traduites (identiques au français) pour la langue arabe, overrides inclus. */
 export function translationGaps(db: DB): { key: string; fr: string; ar: string; issue: 'missing' | 'same' }[] {

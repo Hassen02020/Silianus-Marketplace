@@ -5,11 +5,11 @@ import { AdminProvider, useAdmin } from './store'
 import { sectionAllowed, SECTIONS } from './rbac.ts'
 import { Drawer } from './kit'
 import { Audit, Claims, Contents, Promotions, Reviews, SettingsPage, Shipping, Translations, Users } from './pages3'
-import { Categories, Commissions, Products, Sellers, Stocks } from './pages2'
+import { Categories, Margins, Products, Purchases, Stocks, Suppliers } from './pages2'
 import { Customers, Dashboard, Orders } from './pages1'
 
 const PAGES: Record<string, () => React.JSX.Element | null> = {
-  'tableau-de-bord': Dashboard, commandes: Orders, clients: Customers, produits: Products, categories: Categories, stocks: Stocks, producteurs: Sellers, commissions: Commissions,
+  'tableau-de-bord': Dashboard, commandes: Orders, clients: Customers, produits: Products, categories: Categories, stocks: Stocks, fournisseurs: Suppliers, achats: Purchases, marges: Margins,
   livraisons: Shipping, promotions: Promotions, avis: Reviews, reclamations: Claims, contenus: Contents, traductions: Translations, parametres: SettingsPage, audit: Audit, utilisateurs: Users,
 }
 

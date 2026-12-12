@@ -5,7 +5,7 @@ import { dict } from '../i18n'
 import { useAdmin } from './store'
 import { translationGaps } from './api.ts'
 import { ROLES } from './rbac.ts'
-import { Badge, Card, CheckField, DataTable, Drawer, ErrorBox, SelectField, TextArea, TextField, download, fromMillimes, toInt, toMillimes, toNum, toneOf, useSubmit, type Col } from './kit'
+import { Badge, Card, CheckField, DataTable, Drawer, ErrorBox, SelectField, TextArea, TextField, download, fromMillimes, toInt, toMillimes, toneOf, useSubmit, type Col } from './kit'
 import { useNames } from './pages1'
 import type { AuditEntry, Campaign, Claim, ContentBlock, Coupon, Review } from './types.ts'
 
@@ -145,12 +145,12 @@ export function Translations() {
 /* ---------- Paramètres ---------- */
 export function SettingsPage() {
   const { db, ta, can } = useAdmin(); const edit = can('settings.edit'); const { submit, errors, msg } = useSubmit()
-  const [free, setFree] = useState(fromMillimes(db.settings.freeShippingFrom)); const [comm, setComm] = useState(String(db.settings.defaultCommission)); const [cod, setCod] = useState(db.settings.codEnabled)
+  const [free, setFree] = useState(fromMillimes(db.settings.freeShippingFrom)); const [cod, setCod] = useState(db.settings.codEnabled)
   return (<div className="max-w-xl"><Card><ErrorBox msg={msg} />
-    <TextField label={ta('se_free')} value={free} onChange={setFree} error={errors.freeShippingFrom} inputMode="decimal" disabled={!edit} /><TextField label={ta('se_default_comm')} value={comm} onChange={setComm} error={errors.defaultCommission} inputMode="decimal" disabled={!edit} />
+    <TextField label={ta('se_free')} value={free} onChange={setFree} error={errors.freeShippingFrom} inputMode="decimal" disabled={!edit} />
     <CheckField label={ta('se_cod')} checked={cod} onChange={setCod} disabled={!edit} />
     <div className="mb-4 rounded-md bg-beige-soft p-3 text-sm"><p className="font-semibold">{ta('se_online')}</p><p>{ta('se_online_off')}</p></div>
-    {edit && <button type="button" className="btn btn-primary" onClick={() => submit('settings.save', { freeShippingFrom: toMillimes(free), defaultCommission: toNum(comm), codEnabled: cod, onlinePaymentsEnabled: false })}>{ta('save')}</button>}</Card></div>)
+    {edit && <button type="button" className="btn btn-primary" onClick={() => submit('settings.save', { freeShippingFrom: toMillimes(free), codEnabled: cod, onlinePaymentsEnabled: false })}>{ta('save')}</button>}</Card></div>)
 }
 
 /* ---------- Journal d'audit ---------- */
@@ -171,20 +171,18 @@ export function Audit() {
 
 /* ---------- Utilisateurs & rôles ---------- */
 export function Users() {
-  const { db, ta, can, run, say } = useAdmin(); const [sel, setSel] = useState<string | null>(null); const { submit, errors, msg, reset } = useSubmit(); const [role, setRole] = useState('admin'); const [sid, setSid] = useState(''); const [confirmReset, setConfirmReset] = useState(false)
+  const { db, ta, can, run, say } = useAdmin(); const [sel, setSel] = useState<string | null>(null); const { submit, errors, msg, reset } = useSubmit(); const [role, setRole] = useState('admin'); const [confirmReset, setConfirmReset] = useState(false)
   const cols: Col<(typeof db.users)[number]>[] = [
     { key: 'name', label: ta('f_name'), text: (u) => u.name, render: (u) => u.name }, { key: 'email', label: ta('f_email'), text: (u) => u.email, render: (u) => <bdi dir="ltr">{u.email}</bdi> },
-    { key: 'role', label: ta('role'), text: (u) => ta('r_' + u.role), render: (u) => <Badge tone="mute">{ta('r_' + u.role)}</Badge> }, { key: 'seller', label: ta('f_seller'), render: (u) => u.sellerId ? db.sellers.find((s) => s.id === u.sellerId)?.name ?? u.sellerId : '—' },
-    { key: 'st', label: ta('f_status'), render: (u) => <Badge tone={u.active ? 'ok' : 'err'}>{u.active ? ta('active') : ta('inactive')}</Badge> },
-    { key: 'act', label: ta('actions'), render: (u) => <div className="flex gap-1"><button type="button" className="btn btn-ghost !min-h-[36px]" onClick={() => { reset(); setRole(u.role); setSid(u.sellerId ?? ''); setSel(u.id) }}>{ta('us_role')}</button>
+    { key: 'role', label: ta('role'), text: (u) => ta('r_' + u.role), render: (u) => <Badge tone="mute">{ta('r_' + u.role)}</Badge> },     { key: 'st', label: ta('f_status'), render: (u) => <Badge tone={u.active ? 'ok' : 'err'}>{u.active ? ta('active') : ta('inactive')}</Badge> },
+    { key: 'act', label: ta('actions'), render: (u) => <div className="flex gap-1"><button type="button" className="btn btn-ghost !min-h-[36px]" onClick={() => { reset(); setRole(u.role); setSel(u.id) }}>{ta('us_role')}</button>
       <button type="button" className="btn btn-ghost !min-h-[36px]" onClick={() => { const r = run('users.setActive', { id: u.id, active: !u.active }); say(r.ok ? ta('ok_saved') : `${ta('err_' + r.code)} — ${r.message}`, r.ok ? 'ok' : 'err') }}>{ta('us_toggle')}</button></div> },
   ]
   const u = db.users.find((x) => x.id === sel)
   return (<div className="space-y-6"><DataTable rows={db.users} cols={cols} id={(x) => x.id} caption={ta('s_utilisateurs')} />
     {u && <Drawer title={u.name} onClose={() => setSel(null)}><ErrorBox msg={msg} />
       <SelectField label={ta('role')} value={role} onChange={setRole} options={ROLES.map((r) => ({ value: r, label: ta('r_' + r) }))} error={errors.role} />
-      {role === 'vendor' && <SelectField label={ta('us_seller')} value={sid} onChange={setSid} options={[{ value: '', label: '—' }, ...db.sellers.filter((s) => s.status === 'approved').map((s) => ({ value: s.id, label: s.name }))]} error={errors.sellerId} />}
-      <button type="button" className="btn btn-primary" onClick={() => { const r = submit('users.setRole', { id: u.id, role, sellerId: sid || undefined }); if (r.ok) setSel(null) }}>{ta('save')}</button></Drawer>}
+      <button type="button" className="btn btn-primary" onClick={() => { const r = submit('users.setRole', { id: u.id, role }); if (r.ok) setSel(null) }}>{ta('save')}</button></Drawer>}
     {can('system.reset') && <Card title={ta('us_reset')}><p className="mb-3 text-sm text-brown-soft">{ta('us_reset_note')}</p>
       {!confirmReset ? <button type="button" className="btn btn-outline" onClick={() => setConfirmReset(true)}>{ta('us_reset')}</button> : <div className="flex gap-2"><button type="button" className="btn btn-accent" onClick={() => { const r = run('system.reset'); setConfirmReset(false); say(r.ok ? ta('ok_saved') : r.message, r.ok ? 'ok' : 'err') }}>{ta('us_reset_confirm')}</button><button type="button" className="btn btn-ghost" onClick={() => setConfirmReset(false)}>{ta('cancel')}</button></div>}</Card>}</div>)
 }
