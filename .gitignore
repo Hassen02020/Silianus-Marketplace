@@ -29,3 +29,6 @@ dist_B
 dist_C
 dist_C1
 dist_lot2final
+
+# Backend (dépôt privé séparé, décision D12)
+/supabase/
