@@ -29,5 +29,5 @@ module.exports = {
       animation: { rise: "rise .35s ease-out both", fade: "fade .3s ease-out both" },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [],
 };
