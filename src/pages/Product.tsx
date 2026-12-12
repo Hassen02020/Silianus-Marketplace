@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useApp } from '../store'
 import { defFormat, placeName, producers, products } from '../data'
 import { originStatus, publicPlace } from '../origin'
-import { Heart, Jar, Minus, OriginBadge, Plus, Portal, Price, Star, Stock, jarVariant } from '../ui'
+import { Heart, Jar, Minus, OriginBadge, Plus, Portal, Price, Stock, jarVariant } from '../ui'
 import { ProductCard } from '../components/ProductCard'
 
 export default function Product({ slug }: { slug: string }) {
@@ -34,7 +34,6 @@ export default function Product({ slug }: { slug: string }) {
           <div className="flex flex-wrap gap-2"><Stock n={p.stock} /><OriginBadge o={p.origin} /></div>
           <h1 className="mt-3 text-3xl sm:text-4xl">{p.name[lang]}</h1>
           <p className="mt-1 font-arhead text-xl text-terra-dark" lang="ar" dir="rtl">{p.name.ar}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-brown-soft"><span className="flex text-terra" aria-hidden="true">{[0, 1, 2, 3, 4].map((s) => <Star key={s} width={16} height={16} />)}</span><bdi>{p.rating.toFixed(1)}</bdi> / <bdi>5</bdi> · <bdi>{p.reviews}</bdi> {t('reviews_word')}<span className="badge bg-beige-soft text-brown-soft">{t('fake_rating')}</span></div>
           <div className="mt-4 flex flex-wrap items-center gap-3"><Price v={f.price} old={f.old} big />{f.old && <span className="badge bg-terra-dark text-white">{t('promo')} <bdi>-{Math.round((1 - f.price / f.old) * 100)}%</bdi></span>}</div>
           <p className="mt-3 text-brown-soft">{p.blurb[lang]} {t('no_claims')}</p>
           <p className="mt-2 text-sm text-brown-soft">{t('by')} <a href={href('/catalogue?producer=' + p.producer)} className="font-semibold text-olive underline">{producers[p.producer].name[lang]}</a></p>
