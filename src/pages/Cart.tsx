@@ -4,15 +4,21 @@ import { governorates, products } from '../data'
 import { Check, Jar, Minus, Plus, Trash, jarVariant } from '../ui'
 
 const FREE_FROM = 150
+/** Numéro tunisien à 8 chiffres (premier chiffre 2-9), avec ou sans +216 / 00216 / 216, séparateurs usuels tolérés. */
+const normPhone = (raw: string): string | null => {
+  let d = raw.replace(/[\s().-]/g, '')
+  if (d.startsWith('+216')) d = d.slice(4); else if (d.startsWith('00216')) d = d.slice(5); else if (/^216\d{8}$/.test(d)) d = d.slice(3)
+  return /^[2-9]\d{7}$/.test(d) ? d : null
+}
 export default function Cart() {
-  const { t, lang, lines, setQty, remove, clear, price } = useApp()
-  const [code, setCode] = useState(''); const [promo, setPromo] = useState<'' | 'ok' | 'bad'>('')
+  const { t, lang, lines, setQty, remove, clear, room, price, promo, applyPromo, removePromo, href } = useApp()
+  const [code, setCode] = useState(''); const [promoBad, setPromoBad] = useState(false)
   const [gov, setGov] = useState('siliana'); const [f, setF] = useState({ name: '', phone: '', address: '' })
   const [err, setErr] = useState<Record<string, string>>({}); const [done, setDone] = useState<string | null>(null)
 
   const rows = lines.map((l) => { const p = products.find((x) => x.slug === l.slug)!; const fm = p.formats.find((x) => x.id === l.fmt)!; return { l, p, fm } })
   const sub = rows.reduce((a, r) => a + r.fm.price * r.l.qty, 0)
-  const disc = promo === 'ok' ? sub * 0.1 : 0
+  const disc = promo ? sub * 0.1 : 0
   const fee = (governorates.find((g) => g.id === gov) || governorates[0]).fee
   const ship = sub - disc >= FREE_FROM ? 0 : fee
   const total = sub - disc + (rows.length ? ship : 0)
@@ -21,15 +27,15 @@ export default function Cart() {
     <div className="wrap py-16 text-center"><div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-olive text-ivory"><Check width={32} height={32} /></div>
       <h1 className="mt-5 text-3xl">{t('done_h')}</h1><p className="mx-auto mt-3 max-w-md text-brown-soft">{t('done_p')}</p>
       <p className="mt-3 text-sm">{t('done_ref')} : <bdi className="font-semibold">{done}</bdi></p><p className="mt-2 text-sm font-semibold text-terra-dark">{t('demo_note')}</p>
-      <a href="#/catalogue" className="btn btn-primary mt-6" onClick={() => setDone(null)}>{t('continue_shop')}</a></div>)
+      <a href={href('/catalogue')} className="btn btn-primary mt-6" onClick={() => setDone(null)}>{t('continue_shop')}</a></div>)
 
   if (!rows.length) return (
-    <div className="wrap py-16 text-center"><h1 className="text-3xl">{t('cart_empty_h')}</h1><p className="mt-2 text-brown-soft">{t('cart_empty_p')}</p><a href="#/catalogue" className="btn btn-primary mt-6">{t('continue_shop')}</a></div>)
+    <div className="wrap py-16 text-center"><h1 className="text-3xl">{t('cart_empty_h')}</h1><p className="mt-2 text-brown-soft">{t('cart_empty_p')}</p><a href={href('/catalogue')} className="btn btn-primary mt-6">{t('continue_shop')}</a></div>)
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault(); const er: Record<string, string> = {}
     if (!f.name.trim()) er.name = t('req_err')
-    if (!/^[2-9]\d{7}$/.test(f.phone.replace(/\s/g, ''))) er.phone = t('phone_err')
+    if (!normPhone(f.phone)) er.phone = t('phone_err')
     if (!f.address.trim()) er.address = t('req_err')
     setErr(er)
     if (!Object.keys(er).length) { setDone('DEMO-' + Math.random().toString(36).slice(2, 7).toUpperCase()); clear() }
@@ -47,15 +53,16 @@ export default function Cart() {
           <ul className="card divide-y divide-line">
             {rows.map(({ l, p, fm }) => (
               <li key={l.slug + l.fmt} className="flex gap-3 p-3 sm:gap-4 sm:p-4">
-                <a href={'#/produit/' + p.slug} className="h-24 w-24 shrink-0 overflow-hidden rounded-lg bg-beige-soft" tabIndex={-1} aria-hidden="true"><Jar tone={p.tone} label={false} variant={jarVariant(p)} /></a>
+                <a href={href('/produit/' + p.slug)} className="h-24 w-24 shrink-0 overflow-hidden rounded-lg bg-beige-soft" tabIndex={-1} aria-hidden="true"><Jar tone={p.tone} label={false} variant={jarVariant(p)} /></a>
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <a href={'#/produit/' + p.slug} className="font-semibold hover:text-terra-dark">{p.name[lang]}</a>
+                  <a href={href('/produit/' + p.slug)} className="font-semibold hover:text-terra-dark">{p.name[lang]}</a>
                   <span className="text-sm text-brown-soft">{fm.label[lang]}</span>
+                  {room(l.slug) <= 0 && <span role="status" className="text-xs font-semibold text-terra-dark">{t('stock_max')} : <bdi>{p.stock < 20 ? p.stock : 20}</bdi></span>}
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
                     <div className="inline-flex items-center rounded-md border-[1.5px] border-line bg-white" role="group" aria-label={t('qty')}>
                       <button className="grid h-11 w-11 place-items-center" onClick={() => setQty(l.slug, l.fmt, l.qty - 1)} aria-label={t('dec')}><Minus width={18} height={18} /></button>
                       <output className="w-8 text-center font-semibold"><bdi>{l.qty}</bdi></output>
-                      <button className="grid h-11 w-11 place-items-center" onClick={() => setQty(l.slug, l.fmt, l.qty + 1)} aria-label={t('inc')}><Plus width={18} height={18} /></button>
+                      <button className="grid h-11 w-11 place-items-center disabled:opacity-40" disabled={room(l.slug) <= 0} onClick={() => setQty(l.slug, l.fmt, l.qty + 1)} aria-label={t('inc')}><Plus width={18} height={18} /></button>
                     </div>
                     <bdi className="font-bold text-olive">{price(fm.price * l.qty)}</bdi>
                     <button className="btn btn-ghost !min-h-11 !px-3 text-err" onClick={() => remove(l.slug, l.fmt)} aria-label={`${t('remove')} — ${p.name[lang]}`}><Trash width={18} height={18} /><span className="hidden sm:inline">{t('remove')}</span></button>
@@ -68,7 +75,7 @@ export default function Cart() {
           <form id="checkout" onSubmit={submit} noValidate className="card space-y-4 p-4 sm:p-6">
             <h2 className="text-2xl">{t('checkout')}</h2>
             <Field k="name" label={t('name')} autoComplete="name" />
-            <Field k="phone" label={t('phone')} type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="9X XXX XXX" dir="ltr" />
+            <Field k="phone" label={t('phone')} type="tel" inputMode="tel" autoComplete="tel" placeholder="9X XXX XXX" dir="ltr" />
             <div><label htmlFor="gov" className="mb-1.5 block text-sm font-semibold">{t('gov')}</label>
               <select id="gov" className="field" value={gov} onChange={(e) => setGov(e.target.value)}>{governorates.map((g) => <option key={g.id} value={g.id}>{lang === 'ar' ? g.ar : g.fr}</option>)}</select></div>
             <Field k="address" label={t('address')} autoComplete="street-address" />
@@ -82,9 +89,10 @@ export default function Cart() {
         <aside className="card h-fit space-y-4 p-4 sm:p-6 lg:sticky lg:top-28" aria-label={t('summary')}>
           <h2 className="text-2xl">{t('summary')}</h2>
           <div><label htmlFor="promo" className="mb-1.5 block text-sm font-semibold">{t('promo_code')}</label>
-            <div className="flex gap-2"><input id="promo" className="field" value={code} onChange={(e) => setCode(e.target.value)} placeholder="DEMO10" dir="ltr" autoCapitalize="characters" />
-              <button type="button" className="btn btn-outline" onClick={() => setPromo(code.trim().toUpperCase() === 'DEMO10' ? 'ok' : 'bad')}>{t('promo_apply')}</button></div>
-            {promo && <p role={promo === 'bad' ? 'alert' : 'status'} className={'mt-1.5 text-sm font-semibold ' + (promo === 'ok' ? 'text-ok' : 'text-err')}>{promo === 'ok' ? t('promo_ok') : t('promo_bad')}</p>}</div>
+            <div className="flex gap-2"><input id="promo" className="field" value={code} onChange={(e) => { setCode(e.target.value); setPromoBad(false) }} placeholder="DEMO10" dir="ltr" autoCapitalize="characters" />
+              <button type="button" className="btn btn-outline" onClick={() => setPromoBad(!applyPromo(code))}>{t('promo_apply')}</button></div>
+            {promo && <p role="status" className="mt-1.5 flex flex-wrap items-center gap-x-3 text-sm font-semibold text-ok">{t('promo_ok')}<button type="button" className="min-h-8 font-semibold text-brown-soft underline" onClick={() => { removePromo(); setCode('') }}>{t('promo_remove')}</button></p>}
+            {promoBad && <p role="alert" className="mt-1.5 text-sm font-semibold text-err">{t('promo_bad')}</p>}</div>
           <dl className="space-y-2 border-t border-line pt-4">
             <div className="flex justify-between"><dt>{t('subtotal')}</dt><dd><bdi>{price(sub)}</bdi></dd></div>
             {disc > 0 && <div className="flex justify-between text-ok"><dt>{t('discount')}</dt><dd><bdi>-{price(disc)}</bdi></dd></div>}
