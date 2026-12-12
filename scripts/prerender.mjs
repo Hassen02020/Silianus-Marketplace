@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url'
 
 const root = path.resolve(import.meta.dirname, '..')
 const dist = path.join(root, 'dist')
-const { render, routes, INDEXABLE, SITE_URL } = await import(pathToFileURL(path.join(root, 'dist-ssr', 'entry-server.js')).href)
+const { render, routes, adminRoutes, INDEXABLE, SITE_URL } = await import(pathToFileURL(path.join(root, 'dist-ssr', 'entry-server.js')).href)
 const template = fs.readFileSync(path.join(dist, 'index.html'), 'utf8')
 if (!template.includes('<div id="root"></div>')) throw new Error('Gabarit inattendu : <div id="root"></div> introuvable')
 
@@ -28,10 +28,12 @@ for (const url of list) {
   const file = clean === '/' ? path.join(dist, 'index.html') : path.join(dist, clean, 'index.html')
   write(file, build(url).html); n++
 }
+let na = 0
+for (const url of adminRoutes()) { write(path.join(dist, url, 'index.html'), build(url, { hydrate: false }).html); na++ }   // coquilles admin : pas de data-ssr → rendu client
 write(path.join(dist, '404.html'), build('/404', { hydrate: false }).html)   // page d'erreur : à servir avec le statut HTTP 404
 
 if (INDEXABLE && SITE_URL) {   // sitemap uniquement si le site est déclaré indexable ET que le domaine est connu
   const urls = list.filter((u) => !u.endsWith('/panier'))
   write(path.join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${SITE_URL}${u}</loc></url>`).join('\n')}\n</urlset>\n`)
 }
-console.log(`pré-rendu : ${n} pages + 404.html${INDEXABLE && SITE_URL ? ' + sitemap.xml' : ' (INDEXABLE=false : pas de sitemap, robots noindex)'}`)
+console.log(`pré-rendu : ${n} pages + ${na} coquilles admin + 404.html${INDEXABLE && SITE_URL ? ' + sitemap.xml' : ' (INDEXABLE=false : pas de sitemap, robots noindex)'}`)

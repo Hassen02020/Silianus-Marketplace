@@ -20,9 +20,11 @@ export function buildUrl(to: string, lang: Lang): string {
   const i = to.indexOf('?'); const p = i >= 0 ? to.slice(0, i) : to; const q = i >= 0 ? to.slice(i) : ''
   return (p === '/' ? AR_PREFIX : AR_PREFIX + p) + q
 }
-export type RouteName = 'home' | 'shop' | 'cart' | 'origin' | 'product' | 'notfound'
+export type RouteName = 'home' | 'shop' | 'cart' | 'origin' | 'product' | 'admin' | 'notfound'
 export interface Match { name: RouteName; slug?: string }
 export function matchRoute(path: string): Match {
+  if (path === '/admin') return { name: 'admin' }
+  if (path.startsWith('/admin/') && !path.slice(7).includes('/')) return { name: 'admin', slug: safeDecode(path.slice(7)) }   // /admin/<section> : le back-office (chargé à la demande) décide si la section existe et si le rôle y a droit
   if (path === '/') return { name: 'home' }
   if (path === '/catalogue') return { name: 'shop' }
   if (path === '/panier') return { name: 'cart' }

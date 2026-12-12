@@ -3,6 +3,7 @@
 import { dict, type Lang } from './i18n'
 import { defFormat, findProduct } from './data'
 import { buildUrl, matchRoute, type Loc } from './router'
+import { ADMIN_TITLES } from './admin/titles'
 
 /** Tant que les données sont fictives, le site ne doit JAMAIS être indexé. À passer à true uniquement avec des données réelles validées. */
 export const INDEXABLE = false
@@ -25,6 +26,7 @@ export function buildHead(loc: Loc): Head {
     case 'home': page = t('title_home'); desc = t('seo_home'); break
     case 'shop': page = place === 'siliana' ? t('terroir_h') : cat && dict.fr['c_' + cat] ? t('c_' + cat) : t('shop'); desc = t('seo_shop'); break
     case 'origin': page = t('org_h'); desc = t('seo_origin'); break
+    case 'admin': page = (m.slug && ADMIN_TITLES[m.slug]?.[lang]) || (lang === 'ar' ? 'لوحة الإدارة' : 'Back-office'); desc = lang === 'ar' ? 'لوحة إدارة سليانوس (نموذج تجريبي، غير مفهرسة).' : 'Back-office SILIANUS (prototype de démonstration, non indexé).'; break
     case 'cart': page = t('cart'); desc = t('seo_cart'); break
     case 'product': if (product) { page = product.name[lang]; desc = `${product.blurb[lang]} ${t('seo_demo')}`; type = 'product' } else { page = t('not_found'); desc = t('seo_nf') } break
     default: page = t('nf_h'); desc = t('seo_nf')
@@ -32,7 +34,7 @@ export function buildHead(loc: Loc): Head {
   const title = `${page} — ${t('title_suffix')}`
   const abs = (l: Lang) => SITE_URL + buildUrl(canonPath, l)
   const noindexRoute = m.name === 'cart' || m.name === 'notfound' || (m.name === 'product' && !product)
-  const robots = !INDEXABLE ? 'noindex,nofollow' : noindexRoute ? 'noindex,follow' : 'index,follow'
+  const robots = !INDEXABLE || m.name === 'admin' ? 'noindex,nofollow' : noindexRoute ? 'noindex,follow' : 'index,follow'
   const canonical = abs(lang)
   const jsonLd: object[] = []
   if (product) {

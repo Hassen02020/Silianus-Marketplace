@@ -4,6 +4,7 @@ import App from './App'
 import { products } from './data'
 import { buildUrl, parseUrl } from './router'
 import { buildHead, renderHeadHtml } from './seo'
+import { ADMIN_SECTION_IDS } from './admin/titles'
 import type { Lang } from './i18n'
 
 export function render(url: string) {
@@ -13,5 +14,10 @@ export function render(url: string) {
 /** Pages à pré-rendre : accueil, catalogue, règles d'origine, panier et chaque fiche produit, en français et en arabe. */
 export function routes(): string[] {
   const base = ['/', '/catalogue', '/origine', '/panier', ...products.map((p) => '/produit/' + p.slug)]
+  return (['fr', 'ar'] as Lang[]).flatMap((l) => base.map((p) => buildUrl(p, l)))
+}
+/** Coquilles du back-office (sans contenu rendu côté serveur, sans hydratation, toujours noindex) : un lien direct /admin/<section> répond 200. */
+export function adminRoutes(): string[] {
+  const base = ['/admin', ...ADMIN_SECTION_IDS.map((s) => '/admin/' + s)]
   return (['fr', 'ar'] as Lang[]).flatMap((l) => base.map((p) => buildUrl(p, l)))
 }
