@@ -57,3 +57,8 @@ Les tests du modèle d'origine (`../lot3/origin.test.mjs`) et les tests navigate
 
 ## Dépendances
 Exécution : `react`, `react-dom` et 4 paquets de polices auto-hébergées. Aucune autre bibliothèque (UI, formulaires, icônes, dates) : les icônes sont des SVG internes, le routeur et la recherche sont internes.
+
+
+## Backend
+
+Le backend (base de données, migrations, fonctions SQL, tests de schéma) est développé dans un **dépôt privé séparé**. Ce dépôt public ne contient que le frontend. Le back-office présent ici reste un prototype : ses permissions (`src/admin/rbac.ts`) sont la référence fonctionnelle que le backend doit reproduire, mais n'offrent aucune sécurité réelle côté navigateur.
