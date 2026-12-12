@@ -4,15 +4,26 @@
 @import "@fontsource/noto-naskh-arabic/700.css";
 @import "@fontsource/ibm-plex-sans-arabic/400.css";
 @import "@fontsource/ibm-plex-sans-arabic/600.css";
+
+/* Polices de secours à métriques ajustées sur les polices web : le texte garde la même largeur avant et après
+   le chargement de la police web, donc la mise en page ne bouge pas (CLS) et aucun préchargement n'est nécessaire.
+   Valeurs mesurées dans le navigateur (largeur d'un même texte, police web / police locale) :
+   Source Sans 3 / Arial = 93,56 % (graisse 400) et 89,17 % (graisse 600) ; Fraunces / Times New Roman = 115,9 % (400-500), 111,7 % (600), 115,2 % (700).
+   Si la police locale n'existe pas (ex. Android), la pile suivante (system-ui) prend le relais : comportement inchangé. */
+@font-face { font-family: "Source Sans Fallback"; font-weight: 400 500; src: local("Arial"), local("Helvetica"), local("Liberation Sans"), local("Arimo"); size-adjust: 93.56%; ascent-override: 109%; descent-override: 42.8%; line-gap-override: 0%; }
+@font-face { font-family: "Source Sans Fallback"; font-weight: 600 700; src: local("Arial Bold"), local("Arial-BoldMT"), local("Helvetica Bold"), local("Liberation Sans Bold"), local("Arimo Bold"); size-adjust: 89.17%; ascent-override: 114.4%; descent-override: 44.9%; line-gap-override: 0%; }
+@font-face { font-family: "Fraunces Fallback"; font-weight: 400 500; src: local("Times New Roman"), local("TimesNewRomanPSMT"), local("Liberation Serif"), local("Tinos"); size-adjust: 115.9%; ascent-override: 84.6%; descent-override: 22.4%; line-gap-override: 0%; }
+@font-face { font-family: "Fraunces Fallback"; font-weight: 600; src: local("Times New Roman Bold"), local("TimesNewRomanPS-BoldMT"), local("Liberation Serif Bold"), local("Tinos Bold"); size-adjust: 111.7%; ascent-override: 87.7%; descent-override: 23.3%; line-gap-override: 0%; }
+@font-face { font-family: "Fraunces Fallback"; font-weight: 700; src: local("Times New Roman Bold"), local("TimesNewRomanPS-BoldMT"), local("Liberation Serif Bold"), local("Tinos Bold"); size-adjust: 115.2%; ascent-override: 85.1%; descent-override: 22.6%; line-gap-override: 0%; }
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   html { background: #F5F0E5; color: #292820; scroll-behavior: smooth; }
-  body { font-family: "Source Sans 3 Variable", system-ui, sans-serif; font-size: 16px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  body { font-family: "Source Sans 3 Variable", "Source Sans Fallback", system-ui, sans-serif; font-size: 16px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
   html[dir="rtl"] body { font-family: "IBM Plex Sans Arabic", system-ui, sans-serif; line-height: 1.7; }
-  h1, h2, h3 { font-family: "Fraunces Variable", Georgia, serif; font-weight: 600; line-height: 1.15; letter-spacing: -0.01em; }
+  h1, h2, h3 { font-family: "Fraunces Variable", "Fraunces Fallback", Georgia, serif; font-weight: 600; line-height: 1.15; letter-spacing: -0.01em; }
   html[dir="rtl"] h1, html[dir="rtl"] h2, html[dir="rtl"] h3 { font-family: "Noto Naskh Arabic", serif; font-weight: 700; letter-spacing: 0; line-height: 1.4; }
   button, a, summary, select, input { -webkit-tap-highlight-color: transparent; }
   button { cursor: pointer; }

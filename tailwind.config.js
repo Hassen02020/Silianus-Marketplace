@@ -14,8 +14,8 @@ module.exports = {
         ok: "#3E6B45", warn: "#8A5F0F", err: "#9B3A2E",
       },
       fontFamily: {
-        serif: ['"Fraunces Variable"', "Georgia", "serif"],
-        sans: ['"Source Sans 3 Variable"', "system-ui", "sans-serif"],
+        serif: ['"Fraunces Variable"', '"Fraunces Fallback"', "Georgia", "serif"],
+        sans: ['"Source Sans 3 Variable"', '"Source Sans Fallback"', "system-ui", "sans-serif"],
         arhead: ['"Noto Naskh Arabic"', "serif"],
         arsans: ['"IBM Plex Sans Arabic"', "system-ui", "sans-serif"],
       },

@@ -24,3 +24,7 @@ dist-ssr
 *.sw?
 dist_before
 dist_lot1
+dist_A
+dist_B
+dist_C
+dist_C1
