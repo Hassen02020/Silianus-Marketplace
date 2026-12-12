@@ -1,4 +1,5 @@
 import type { ReactNode, SVGProps } from 'react'
+import { createPortal } from 'react-dom'
 import { useApp } from './store'
 import type { Product } from './data'
 
@@ -80,3 +81,7 @@ export const Price = ({ v, old, big }: { v: number; old?: number; big?: boolean 
     </span>
   )
 }
+
+/** Rend ses enfants directement dans <body> : les éléments position:fixed (tiroirs, barre d'achat)
+ *  restent ainsi toujours relatifs au viewport, quel que soit le style des ancêtres. */
+export const Portal = ({ children }: { children: ReactNode }) => createPortal(children, document.body)

@@ -20,8 +20,13 @@ module.exports = {
         arsans: ['"IBM Plex Sans Arabic"', "system-ui", "sans-serif"],
       },
       boxShadow: { card: "0 1px 2px rgba(41,40,32,.08), 0 6px 18px rgba(41,40,32,.07)" },
-      keyframes: { rise: { from: { opacity: 0, transform: "translateY(8px)" }, to: { opacity: 1, transform: "none" } } },
-      animation: { rise: "rise .35s ease-out both" },
+      keyframes: {
+        rise: { from: { opacity: 0, transform: "translateY(8px)" }, to: { opacity: 1, transform: "none" } },
+        // Apparition de page : opacité SEULEMENT. Un transform (même "none" retenu par fill-mode) sur <main>
+        // crée un bloc conteneur qui piège les descendants position:fixed (barre d'achat, tiroirs).
+        fade: { from: { opacity: 0 }, to: { opacity: 1 } },
+      },
+      animation: { rise: "rise .35s ease-out both", fade: "fade .3s ease-out both" },
     },
   },
   plugins: [require("tailwindcss-animate")],

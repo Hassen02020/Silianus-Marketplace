@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../store'
-import { Bag, Check, Heart, Menu, Search, X } from '../ui'
+import { Bag, Check, Heart, Menu, Portal, Search, X } from '../ui'
 
 export function Logo({ light }: { light?: boolean }) {
   return (
@@ -38,9 +38,8 @@ export function Header() {
   const links: [string, string][] = [['/catalogue', 'nav_shop'], ['/catalogue?origin=1', 'nav_terroir'], ['/', 'nav_producers'], ['/catalogue?cat=miel', 'nav_gifts']]
   return (
     <>
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-3">{t('skip')}</a>
+      <a href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus() }} className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-3">{t('skip')}</a>
       <div className="bg-terra-dark px-3 py-1.5 text-center text-xs font-semibold text-white">{t('banner')}</div>
-      <div className="bg-olive px-3 py-1.5 text-center text-xs text-ivory">{t('ship')}</div>
       <header className="sticky top-0 z-30 border-b border-line bg-ivory/95 backdrop-blur">
         <div className="wrap flex h-[68px] items-center gap-1.5 min-[400px]:gap-3 lg:gap-6">
           <button ref={btn} className="btn btn-ghost -ms-2 !px-2 lg:hidden shrink-0" aria-label={t('menu')} aria-expanded={open} onClick={() => setOpen(true)}><Menu /></button>
@@ -58,7 +57,7 @@ export function Header() {
         <div className="wrap pb-3 lg:hidden"><SearchBox id="s-mobile" /></div>
       </header>
       {open && (
-        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label={t('menu')}>
+        <Portal><div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label={t('menu')}>
           <div className="absolute inset-0 bg-brown/50" onClick={() => setOpen(false)} />
           <div className="absolute inset-y-0 start-0 flex w-[84%] max-w-sm animate-rise flex-col bg-ivory p-5 shadow-card">
             <div className="flex items-center justify-between"><Logo /><button className="btn btn-ghost !px-2" onClick={() => setOpen(false)} aria-label={t('close')} autoFocus><X /></button></div>
@@ -66,7 +65,7 @@ export function Header() {
               {links.map(([h, k]) => <a key={k} href={'#' + h} className="border-b border-line py-4 text-lg font-semibold">{t(k)}</a>)}
             </nav>
           </div>
-        </div>
+        </div></Portal>
       )}
     </>
   )
@@ -95,4 +94,4 @@ export function Toast() {
   )
 }
 
-export const Page = ({ children }: { children: ReactNode }) => <main id="main" className="animate-rise" tabIndex={-1}>{children}</main>
+export const Page = ({ children }: { children: ReactNode }) => <main id="main" className="animate-fade" tabIndex={-1}>{children}</main>

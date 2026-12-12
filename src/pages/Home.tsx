@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../store'
 import { categories, producers, products, reviewsDemo } from '../data'
-import { Chevron, Jar, Landscape, Leaf, Motif, Shield, Star, Truck, jarVariant } from '../ui'
+import { Chevron, Jar, Landscape, Motif, Star, jarVariant } from '../ui'
 import { ProductCard } from '../components/ProductCard'
 
 const catTone: Record<string, string> = { miel: '#C98F2B', huile: '#7C8A3A', bsissa: '#B5533C', hlow: '#D08A52', khalta: '#8C5A3A', tomates: '#A8402F', herbes: '#5F7452', epices: '#9B5B2A', fruits: '#B79266', figues: '#6B3F5A' }
@@ -11,7 +11,6 @@ export default function Home() {
   const [mail, setMail] = useState(''); const [ok, setOk] = useState(false)
   const featured = [...products].sort((a, b) => b.pop - a.pop).slice(0, 4)
   const fresh = [...products].sort((a, b) => b.added - a.added).slice(0, 4)
-  const trust = [[Shield, 'trust1'], [Leaf, 'trust2'], [Truck, 'trust3']] as const
   return (
     <>
       <section className="bg-olive-dark text-ivory">
@@ -60,10 +59,8 @@ export default function Home() {
         </section>
       ))}
 
-      <section className="bg-olive py-12 text-ivory">
-        <ul className="wrap grid gap-8 sm:grid-cols-3">
-          {trust.map(([Ic, k]) => <li key={k} className="flex gap-4"><Ic width={32} height={32} className="shrink-0 text-beige" /><div><h3 className="text-xl">{t(k + '_h')}</h3><p className="mt-1 text-ivory/85">{t(k + '_p')}</p></div></li>)}
-        </ul>
+      <section className="bg-olive py-10 text-ivory" aria-labelledby="eng">
+        <div className="wrap"><h2 id="eng" className="text-2xl sm:text-3xl">{t('eng_h')}</h2><p className="mt-2 max-w-2xl text-ivory/85">{t('eng_p')}</p></div>
       </section>
 
       <section className="wrap py-12 sm:py-16" aria-labelledby="prod">

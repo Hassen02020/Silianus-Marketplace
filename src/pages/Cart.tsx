@@ -5,7 +5,7 @@ import { Check, Jar, Minus, Plus, Trash, jarVariant } from '../ui'
 
 const FREE_FROM = 150
 export default function Cart() {
-  const { t, lang, lines, setQty, remove, clear, price } = useApp()
+  const { t, lang, lines, setQty, remove, clear, room, price } = useApp()
   const [code, setCode] = useState(''); const [promo, setPromo] = useState<'' | 'ok' | 'bad'>('')
   const [gov, setGov] = useState('siliana'); const [f, setF] = useState({ name: '', phone: '', address: '' })
   const [err, setErr] = useState<Record<string, string>>({}); const [done, setDone] = useState<string | null>(null)
@@ -51,11 +51,12 @@ export default function Cart() {
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <a href={'#/produit/' + p.slug} className="font-semibold hover:text-terra-dark">{p.name[lang]}</a>
                   <span className="text-sm text-brown-soft">{fm.label[lang]}</span>
+                  {room(l.slug) <= 0 && <span role="status" className="text-xs font-semibold text-terra-dark">{t('stock_max')} : <bdi>{p.stock < 20 ? p.stock : 20}</bdi></span>}
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
                     <div className="inline-flex items-center rounded-md border-[1.5px] border-line bg-white" role="group" aria-label={t('qty')}>
                       <button className="grid h-11 w-11 place-items-center" onClick={() => setQty(l.slug, l.fmt, l.qty - 1)} aria-label={t('dec')}><Minus width={18} height={18} /></button>
                       <output className="w-8 text-center font-semibold"><bdi>{l.qty}</bdi></output>
-                      <button className="grid h-11 w-11 place-items-center" onClick={() => setQty(l.slug, l.fmt, l.qty + 1)} aria-label={t('inc')}><Plus width={18} height={18} /></button>
+                      <button className="grid h-11 w-11 place-items-center disabled:opacity-40" disabled={room(l.slug) <= 0} onClick={() => setQty(l.slug, l.fmt, l.qty + 1)} aria-label={t('inc')}><Plus width={18} height={18} /></button>
                     </div>
                     <bdi className="font-bold text-olive">{price(fm.price * l.qty)}</bdi>
                     <button className="btn btn-ghost !min-h-11 !px-3 text-err" onClick={() => remove(l.slug, l.fmt)} aria-label={`${t('remove')} — ${p.name[lang]}`}><Trash width={18} height={18} /><span className="hidden sm:inline">{t('remove')}</span></button>
