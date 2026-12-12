@@ -16,6 +16,7 @@
   html[dir="rtl"] h1, html[dir="rtl"] h2, html[dir="rtl"] h3 { font-family: "Noto Naskh Arabic", serif; font-weight: 700; letter-spacing: 0; line-height: 1.4; }
   button, a, summary, select, input { -webkit-tap-highlight-color: transparent; }
   button { cursor: pointer; }
+  h1[tabindex="-1"]:focus { outline: none; }
   :focus-visible { outline: 3px solid #A66A3F; outline-offset: 2px; border-radius: 4px; }
   input[type=range] { accent-color: #354C35; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }

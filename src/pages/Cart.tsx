@@ -4,15 +4,21 @@ import { governorates, products } from '../data'
 import { Check, Jar, Minus, Plus, Trash, jarVariant } from '../ui'
 
 const FREE_FROM = 150
+/** Numéro tunisien à 8 chiffres (premier chiffre 2-9), avec ou sans +216 / 00216 / 216, séparateurs usuels tolérés. */
+const normPhone = (raw: string): string | null => {
+  let d = raw.replace(/[\s().-]/g, '')
+  if (d.startsWith('+216')) d = d.slice(4); else if (d.startsWith('00216')) d = d.slice(5); else if (/^216\d{8}$/.test(d)) d = d.slice(3)
+  return /^[2-9]\d{7}$/.test(d) ? d : null
+}
 export default function Cart() {
-  const { t, lang, lines, setQty, remove, clear, room, price } = useApp()
-  const [code, setCode] = useState(''); const [promo, setPromo] = useState<'' | 'ok' | 'bad'>('')
+  const { t, lang, lines, setQty, remove, clear, room, price, promo, applyPromo, removePromo } = useApp()
+  const [code, setCode] = useState(''); const [promoBad, setPromoBad] = useState(false)
   const [gov, setGov] = useState('siliana'); const [f, setF] = useState({ name: '', phone: '', address: '' })
   const [err, setErr] = useState<Record<string, string>>({}); const [done, setDone] = useState<string | null>(null)
 
   const rows = lines.map((l) => { const p = products.find((x) => x.slug === l.slug)!; const fm = p.formats.find((x) => x.id === l.fmt)!; return { l, p, fm } })
   const sub = rows.reduce((a, r) => a + r.fm.price * r.l.qty, 0)
-  const disc = promo === 'ok' ? sub * 0.1 : 0
+  const disc = promo ? sub * 0.1 : 0
   const fee = (governorates.find((g) => g.id === gov) || governorates[0]).fee
   const ship = sub - disc >= FREE_FROM ? 0 : fee
   const total = sub - disc + (rows.length ? ship : 0)
@@ -29,7 +35,7 @@ export default function Cart() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault(); const er: Record<string, string> = {}
     if (!f.name.trim()) er.name = t('req_err')
-    if (!/^[2-9]\d{7}$/.test(f.phone.replace(/\s/g, ''))) er.phone = t('phone_err')
+    if (!normPhone(f.phone)) er.phone = t('phone_err')
     if (!f.address.trim()) er.address = t('req_err')
     setErr(er)
     if (!Object.keys(er).length) { setDone('DEMO-' + Math.random().toString(36).slice(2, 7).toUpperCase()); clear() }
@@ -69,7 +75,7 @@ export default function Cart() {
           <form id="checkout" onSubmit={submit} noValidate className="card space-y-4 p-4 sm:p-6">
             <h2 className="text-2xl">{t('checkout')}</h2>
             <Field k="name" label={t('name')} autoComplete="name" />
-            <Field k="phone" label={t('phone')} type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="9X XXX XXX" dir="ltr" />
+            <Field k="phone" label={t('phone')} type="tel" inputMode="tel" autoComplete="tel" placeholder="9X XXX XXX" dir="ltr" />
             <div><label htmlFor="gov" className="mb-1.5 block text-sm font-semibold">{t('gov')}</label>
               <select id="gov" className="field" value={gov} onChange={(e) => setGov(e.target.value)}>{governorates.map((g) => <option key={g.id} value={g.id}>{lang === 'ar' ? g.ar : g.fr}</option>)}</select></div>
             <Field k="address" label={t('address')} autoComplete="street-address" />
@@ -83,9 +89,10 @@ export default function Cart() {
         <aside className="card h-fit space-y-4 p-4 sm:p-6 lg:sticky lg:top-28" aria-label={t('summary')}>
           <h2 className="text-2xl">{t('summary')}</h2>
           <div><label htmlFor="promo" className="mb-1.5 block text-sm font-semibold">{t('promo_code')}</label>
-            <div className="flex gap-2"><input id="promo" className="field" value={code} onChange={(e) => setCode(e.target.value)} placeholder="DEMO10" dir="ltr" autoCapitalize="characters" />
-              <button type="button" className="btn btn-outline" onClick={() => setPromo(code.trim().toUpperCase() === 'DEMO10' ? 'ok' : 'bad')}>{t('promo_apply')}</button></div>
-            {promo && <p role={promo === 'bad' ? 'alert' : 'status'} className={'mt-1.5 text-sm font-semibold ' + (promo === 'ok' ? 'text-ok' : 'text-err')}>{promo === 'ok' ? t('promo_ok') : t('promo_bad')}</p>}</div>
+            <div className="flex gap-2"><input id="promo" className="field" value={code} onChange={(e) => { setCode(e.target.value); setPromoBad(false) }} placeholder="DEMO10" dir="ltr" autoCapitalize="characters" />
+              <button type="button" className="btn btn-outline" onClick={() => setPromoBad(!applyPromo(code))}>{t('promo_apply')}</button></div>
+            {promo && <p role="status" className="mt-1.5 flex flex-wrap items-center gap-x-3 text-sm font-semibold text-ok">{t('promo_ok')}<button type="button" className="min-h-8 font-semibold text-brown-soft underline" onClick={() => { removePromo(); setCode('') }}>{t('promo_remove')}</button></p>}
+            {promoBad && <p role="alert" className="mt-1.5 text-sm font-semibold text-err">{t('promo_bad')}</p>}</div>
           <dl className="space-y-2 border-t border-line pt-4">
             <div className="flex justify-between"><dt>{t('subtotal')}</dt><dd><bdi>{price(sub)}</bdi></dd></div>
             {disc > 0 && <div className="flex justify-between text-ok"><dt>{t('discount')}</dt><dd><bdi>-{price(disc)}</bdi></dd></div>}

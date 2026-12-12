@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useApp } from '../store'
 import { categories, producers, products, reviewsDemo } from '../data'
 import { Chevron, Jar, Landscape, Motif, Star, jarVariant } from '../ui'
@@ -7,8 +7,10 @@ import { ProductCard } from '../components/ProductCard'
 const catTone: Record<string, string> = { miel: '#C98F2B', huile: '#7C8A3A', bsissa: '#B5533C', hlow: '#D08A52', khalta: '#8C5A3A', tomates: '#A8402F', herbes: '#5F7452', epices: '#9B5B2A', fruits: '#B79266', figues: '#6B3F5A' }
 
 export default function Home() {
-  const { t, lang } = useApp()
+  const { t, lang, query } = useApp()
   const [mail, setMail] = useState(''); const [ok, setOk] = useState(false)
+  // Lien « Producteurs » (#/?s=producteurs) : défile jusqu'à la section sur l'accueil
+  useEffect(() => { if (query.get('s') === 'producteurs') document.getElementById('producteurs')?.scrollIntoView({ block: 'start' }) }, [query])
   const featured = [...products].sort((a, b) => b.pop - a.pop).slice(0, 4)
   const fresh = [...products].sort((a, b) => b.added - a.added).slice(0, 4)
   return (
@@ -21,7 +23,7 @@ export default function Home() {
             <p className="mt-4 max-w-lg text-lg text-ivory/90">{t('hero_p')}</p>
             <div className="mt-6 flex flex-wrap gap-3">
               <a href="#/catalogue" className="btn btn-accent">{t('hero_cta1')}</a>
-              <a href="#/catalogue?origin=1" className="btn border-[1.5px] border-ivory text-ivory hover:bg-ivory hover:text-olive-dark">{t('hero_cta2')}</a>
+              <a href="#/?s=producteurs" className="btn border-[1.5px] border-ivory text-ivory hover:bg-ivory hover:text-olive-dark">{t('hero_cta2')}</a>
             </div>
           </div>
           <div className="relative h-56 sm:h-80 lg:h-auto lg:min-h-[520px]">
@@ -63,7 +65,7 @@ export default function Home() {
         <div className="wrap"><h2 id="eng" className="text-2xl sm:text-3xl">{t('eng_h')}</h2><p className="mt-2 max-w-2xl text-ivory/85">{t('eng_p')}</p></div>
       </section>
 
-      <section className="wrap py-12 sm:py-16" aria-labelledby="prod">
+      <section id="producteurs" className="wrap scroll-mt-40 py-12 sm:py-16" aria-labelledby="prod">
         <h2 id="prod" className="text-3xl sm:text-4xl">{t('producers')}</h2>
         <p className="mb-7 mt-2 text-brown-soft">{t('producers_sub')}</p>
         <div className="grid gap-4 sm:grid-cols-3">

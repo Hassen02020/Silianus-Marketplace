@@ -1,6 +1,7 @@
 import type { ReactNode, SVGProps } from 'react'
 import { createPortal } from 'react-dom'
 import { useApp } from './store'
+import { useModal } from './useModal'
 import type { Product } from './data'
 
 type P = SVGProps<SVGSVGElement>
@@ -38,7 +39,7 @@ export function Jar({ tone, label = true, variant = 0 }: { tone: string; label?:
       <rect width="200" height="200" fill="#EDE5D3" /><circle cx="100" cy="100" r="86" fill="#F5F0E5" />
       <ellipse cx="100" cy="166" rx="56" ry="8" fill="#292820" opacity=".1" />
       {shapes[variant % 3]}
-      {label && <text x="100" y="190" textAnchor="middle" fontSize="9" fill="#5E5A4C" fontFamily="sans-serif">illustration · image fictive</text>}
+      {label && <text x="100" y="190" textAnchor="middle" fontSize="9" fill="#5E5A4C" fontFamily="sans-serif">{t('img_fake')}</text>}
     </svg>
   )
 }
@@ -73,11 +74,12 @@ export function OriginBadge({ o }: { o: Product['origin'] }) {
     : <span className="badge bg-beige-soft text-brown-soft">{t('origin_pending')}</span>
 }
 export const Price = ({ v, old, big }: { v: number; old?: number; big?: boolean }) => {
-  const { price } = useApp()
+  const { price, t } = useApp()
   return (
     <span className="inline-flex flex-wrap items-baseline gap-x-2">
+      {old && <span className="sr-only">{t('price_now')}</span>}
       <bdi className={'whitespace-nowrap font-bold text-olive ' + (big ? 'text-3xl' : 'text-lg')}>{price(v)}</bdi>
-      {old && <bdi className="whitespace-nowrap text-sm text-brown-soft line-through">{price(old)}</bdi>}
+      {old && <><span className="sr-only">{t('price_was')}</span><del><bdi className="whitespace-nowrap text-sm text-brown-soft">{price(old)}</bdi></del></>}
     </span>
   )
 }
@@ -85,3 +87,9 @@ export const Price = ({ v, old, big }: { v: number; old?: number; big?: boolean 
 /** Rend ses enfants directement dans <body> : les éléments position:fixed (tiroirs, barre d'achat)
  *  restent ainsi toujours relatifs au viewport, quel que soit le style des ancêtres. */
 export const Portal = ({ children }: { children: ReactNode }) => createPortal(children, document.body)
+
+/** Dialogue modal (menu mobile, filtres) : portail + piège à focus + arrière-plan inerte. */
+export function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+  const ref = useModal<HTMLDivElement>(onClose)
+  return <Portal><div ref={ref} tabIndex={-1} className="fixed inset-0 z-40 outline-none lg:hidden" role="dialog" aria-modal="true" aria-label={label}>{children}</div></Portal>
+}

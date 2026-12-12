@@ -9,6 +9,8 @@ interface Ctx {
   lines: Line[]; add: (slug: string, fmt: string, qty: number) => void; setQty: (slug: string, fmt: string, qty: number) => void; remove: (slug: string, fmt: string) => void; clear: () => void
   /** Quantité encore ajoutable pour ce produit (stock partagé entre tous ses formats). */
   room: (slug: string) => number
+  /** Code promotionnel actif (persistant) ; seul DEMO10 est valide dans ce prototype. */
+  promo: string | null; applyPromo: (code: string) => boolean; removePromo: () => void
   count: number; favs: string[]; toggleFav: (slug: string) => void
   toast: string | null; notify: (m: string) => void
 }
@@ -18,6 +20,7 @@ export const useApp = () => useContext(C)
 /* ---------- Stockage local : accès protégés + données assainies ---------- */
 const safeGet = (k: string): string | null => { try { return localStorage.getItem(k) } catch { return null } }
 const safeSet = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* quota / navigation privée : on continue en mémoire */ } }
+const safeDel = (k: string) => { try { localStorage.removeItem(k) } catch { /* ignore */ } }
 const readJSON = (k: string): unknown => { const raw = safeGet(k); if (raw == null) return undefined; try { return JSON.parse(raw) } catch { return undefined } }
 
 /** Ne garde que des lignes de panier valides : produit et format connus, produit en stock, quantité entière >= 1,
@@ -44,6 +47,8 @@ export function sanitizeLines(raw: unknown): Line[] {
   return out
 }
 const sanitizeFavs = (raw: unknown): string[] => (Array.isArray(raw) ? [...new Set(raw.filter((s): s is string => typeof s === 'string' && products.some((p) => p.slug === s)))] : [])
+const PROMO_CODE = 'DEMO10'
+const sanitizePromo = (raw: unknown): string | null => (typeof raw === 'string' && raw.toUpperCase() === PROMO_CODE ? PROMO_CODE : null)
 const sanitizeLang = (raw: unknown): Lang => (raw === 'ar' ? 'ar' : 'fr')
 const usedOf = (lines: Line[], slug: string) => lines.reduce((a, l) => (l.slug === slug ? a + l.qty : a), 0)
 
@@ -65,14 +70,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [route, setRoute] = useState(parseHash)
   const [lines, setLinesS] = useState<Line[]>(() => sanitizeLines(readJSON('sil_cart')))
   const [favs, setFavs] = useState<string[]>(() => sanitizeFavs(readJSON('sil_favs')))
+  const [promo, setPromo] = useState<string | null>(() => sanitizePromo(readJSON('sil_promo')))
   const [toast, setToast] = useState<string | null>(null)
+  const pathRef = useRef(route.path)
   const linesRef = useRef(lines)
   const setLines = useCallback((n: Line[]) => { linesRef.current = n; setLinesS(n) }, [])
 
-  useEffect(() => { const f = () => { setRoute(parseHash()); window.scrollTo(0, 0) }; window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f) }, [])
+  useEffect(() => { const f = () => { const n = parseHash(); if (n.path !== pathRef.current) window.scrollTo(0, 0); pathRef.current = n.path; setRoute(n) }; window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f) }, [])
   useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'; safeSet('sil_lang', JSON.stringify(lang)) }, [lang])
   useEffect(() => { safeSet('sil_cart', JSON.stringify(lines)) }, [lines])
   useEffect(() => { safeSet('sil_favs', JSON.stringify(favs)) }, [favs])
+  useEffect(() => { if (promo) safeSet('sil_promo', JSON.stringify(promo)); else safeDel('sil_promo') }, [promo])
   useEffect(() => { if (!toast) return; const id = setTimeout(() => setToast(null), 2600); return () => clearTimeout(id) }, [toast])
 
   const t = useCallback((k: string) => dict[lang][k] ?? k, [lang])
@@ -97,12 +105,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setLines(cur.map((l) => (l.slug === slug && l.fmt === fmt ? { ...l, qty: q } : l)))
   }, [setLines])
   const remove = useCallback((slug: string, fmt: string) => setLines(linesRef.current.filter((l) => !(l.slug === slug && l.fmt === fmt))), [setLines])
-  const clear = useCallback(() => setLines([]), [setLines])
+  const clear = useCallback(() => { setLines([]); setPromo(null) }, [setLines])
+  const applyPromo = useCallback((code: string) => { const ok = sanitizePromo(code.trim()); setPromo(ok); return ok !== null }, [])
+  const removePromo = useCallback(() => setPromo(null), [])
   const room = useCallback((slug: string) => { const p = findProduct(slug); return p ? Math.max(0, cap(p) - usedOf(lines, slug)) : 0 }, [lines])
 
   const value = useMemo<Ctx>(() => ({
-    lang, setLang: setLangS, t, price, path: route.path, query: route.query, go, lines, add, setQty, remove, clear, room,
+    lang, setLang: setLangS, t, price, path: route.path, query: route.query, go, lines, add, setQty, remove, clear, room, promo, applyPromo, removePromo,
     count: lines.reduce((a, l) => a + l.qty, 0), favs, toggleFav: (s) => setFavs((f) => (f.includes(s) ? f.filter((x) => x !== s) : [...f, s])), toast, notify,
-  }), [lang, t, price, route, go, lines, add, setQty, remove, clear, room, favs, toast, notify])
+  }), [lang, t, price, route, go, lines, add, setQty, remove, clear, room, promo, applyPromo, removePromo, favs, toast, notify])
   return <C.Provider value={value}>{children}</C.Provider>
 }
