@@ -1,0 +1,19 @@
+name: Tests du schéma de base (R2)
+on:
+  pull_request:
+    paths: ['supabase/**', 'src/admin/rbac.ts', 'src/admin/seed.ts', 'src/data.ts', '.github/workflows/backend-tests.yml']
+permissions:
+  contents: read
+jobs:
+  schema:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: corepack enable
+      - name: Le seed est à jour (généré depuis le prototype)
+        run: node supabase/tools/gen_seed.mjs | diff - supabase/seed.sql
+      - name: Tests (base PostgreSQL jetable en mémoire, aucune connexion, aucun secret)
+        working-directory: supabase/tests
+        run: pnpm install --frozen-lockfile && pnpm test
