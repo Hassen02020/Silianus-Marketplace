@@ -6,10 +6,10 @@ import { Heart, Jar, Minus, OriginBadge, Plus, Portal, Price, Star, Stock, jarVa
 import { ProductCard } from '../components/ProductCard'
 
 export default function Product({ slug }: { slug: string }) {
-  const { t, lang, add, room, favs, toggleFav } = useApp()
+  const { t, lang, add, room, favs, toggleFav, href } = useApp()
   const p = products.find((x) => x.slug === slug)
   const [fmt, setFmt] = useState(p ? defFormat(p).id : ''); const [qty, setQty] = useState(1); const [img, setImg] = useState(0)
-  if (!p) return <div className="wrap py-16 text-center"><h1 className="text-3xl">{t('not_found')}</h1><a href="#/catalogue" className="btn btn-primary mt-6">{t('back_shop')}</a></div>
+  if (!p) return <div className="wrap py-16 text-center"><h1 className="text-3xl">{t('not_found')}</h1><a href={href('/catalogue')} className="btn btn-primary mt-6">{t('back_shop')}</a></div>
   const f = p.formats.find((x) => x.id === fmt) || p.formats[0]
   const fav = favs.includes(p.slug)
   const related = products.filter((x) => x.slug !== p.slug && (x.cat !== p.cat || x.producer === p.producer)).slice(0, 4)
@@ -22,7 +22,7 @@ export default function Product({ slug }: { slug: string }) {
   const rows: [string, string][] = [['ingredients', t('demo_val')], ['allergens', t('demo_val')], ['storage', t('demo_val')], ['lot', 'LOT-DEMO-0001']]
   return (
     <div className="wrap py-6 pb-28 sm:py-10 lg:pb-10">
-      <nav aria-label={t('breadcrumb')} className="text-sm text-brown-soft"><a href="#/" className="hover:underline">{t('crumb_home')}</a> / <a href="#/catalogue" className="hover:underline">{t('shop')}</a> / <a href={'#/catalogue?cat=' + p.cat} className="hover:underline">{t('c_' + p.cat)}</a></nav>
+      <nav aria-label={t('breadcrumb')} className="text-sm text-brown-soft"><a href={href('/')} className="hover:underline">{t('crumb_home')}</a> / <a href={href('/catalogue')} className="hover:underline">{t('shop')}</a> / <a href={href('/catalogue?cat=' + p.cat)} className="hover:underline">{t('c_' + p.cat)}</a></nav>
       <div className="mt-5 grid gap-8 lg:grid-cols-2 lg:gap-14">
         <div>
           <div className="card aspect-square overflow-hidden"><div className="h-full w-full" style={{ background: tones[img] === '#EDE5D3' ? '#EDE5D3' : undefined }}><Jar tone={tones[img]} variant={(jarVariant(p) + img) % 3} /></div></div>
@@ -37,7 +37,7 @@ export default function Product({ slug }: { slug: string }) {
           <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-brown-soft"><span className="flex text-terra" aria-hidden="true">{[0, 1, 2, 3, 4].map((s) => <Star key={s} width={16} height={16} />)}</span><bdi>{p.rating.toFixed(1)}</bdi> / <bdi>5</bdi> · <bdi>{p.reviews}</bdi> {t('reviews_word')}<span className="badge bg-beige-soft text-brown-soft">{t('fake_rating')}</span></div>
           <div className="mt-4 flex flex-wrap items-center gap-3"><Price v={f.price} old={f.old} big />{f.old && <span className="badge bg-terra-dark text-white">{t('promo')} <bdi>-{Math.round((1 - f.price / f.old) * 100)}%</bdi></span>}</div>
           <p className="mt-3 text-brown-soft">{p.blurb[lang]} {t('no_claims')}</p>
-          <p className="mt-2 text-sm text-brown-soft">{t('by')} <a href={'#/catalogue?producer=' + p.producer} className="font-semibold text-olive underline">{producers[p.producer].name[lang]}</a></p>
+          <p className="mt-2 text-sm text-brown-soft">{t('by')} <a href={href('/catalogue?producer=' + p.producer)} className="font-semibold text-olive underline">{producers[p.producer].name[lang]}</a></p>
 
           <fieldset className="mt-6"><legend className="mb-2 font-semibold">{t('format')}</legend>
             <div className="flex flex-wrap gap-2">{p.formats.map((x) => <button key={x.id} className="chip" aria-pressed={fmt === x.id} onClick={() => setFmt(x.id)}>{x.label[lang]}</button>)}</div>
@@ -61,7 +61,7 @@ export default function Product({ slug }: { slug: string }) {
                     <ul className="mt-1 space-y-1 text-sm text-brown-soft">{p.origin.evidence.map((e) => <li key={e.kind + e.ref}>{t('ev_' + e.kind)} — {e.issuer[lang]} · <bdi>{e.issuedOn}</bdi>{e.demo ? ' ' + t('demo_tag') : ''}</li>)}</ul></div>
                 </>
               ) : <p className="text-brown-soft">{t('origin_not_shown')}</p>}
-              <a href="#/origine" className="inline-block text-sm font-semibold text-olive underline">{t('origin_rules_link')}</a>
+              <a href={href('/origine')} className="inline-block text-sm font-semibold text-olive underline">{t('origin_rules_link')}</a>
             </div>
           </section>
 

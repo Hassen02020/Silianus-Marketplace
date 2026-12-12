@@ -1,6 +1,7 @@
 import { Component, type ReactNode } from 'react'
 import { dict } from '../i18n'
 import { readLang, resetLocalData } from '../store'
+import { buildUrl } from '../router'
 
 /** Écran de secours : évite l'écran blanc si un rendu lève une exception.
  *  Volontairement autonome : n'utilise ni le contexte de l'app ni Intl, pour rester fonctionnel même si ceux-ci sont en cause. */
@@ -11,7 +12,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
   render() {
     if (!this.state.error) return this.props.children
     const lang = readLang(); const t = (k: string) => dict[lang][k] ?? k
-    const retry = () => { if (window.location.hash !== '#/') window.location.hash = '#/'; this.setState({ error: null }) }
+    const retry = () => { window.location.assign(buildUrl('/', lang)) }   // rechargement complet : état neuf
     const reset = () => { resetLocalData(); retry() }
     return (
       <main role="alert" dir={lang === 'ar' ? 'rtl' : 'ltr'} lang={lang} className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 px-6 py-16">

@@ -11,7 +11,7 @@ const normPhone = (raw: string): string | null => {
   return /^[2-9]\d{7}$/.test(d) ? d : null
 }
 export default function Cart() {
-  const { t, lang, lines, setQty, remove, clear, room, price, promo, applyPromo, removePromo } = useApp()
+  const { t, lang, lines, setQty, remove, clear, room, price, promo, applyPromo, removePromo, href } = useApp()
   const [code, setCode] = useState(''); const [promoBad, setPromoBad] = useState(false)
   const [gov, setGov] = useState('siliana'); const [f, setF] = useState({ name: '', phone: '', address: '' })
   const [err, setErr] = useState<Record<string, string>>({}); const [done, setDone] = useState<string | null>(null)
@@ -27,10 +27,10 @@ export default function Cart() {
     <div className="wrap py-16 text-center"><div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-olive text-ivory"><Check width={32} height={32} /></div>
       <h1 className="mt-5 text-3xl">{t('done_h')}</h1><p className="mx-auto mt-3 max-w-md text-brown-soft">{t('done_p')}</p>
       <p className="mt-3 text-sm">{t('done_ref')} : <bdi className="font-semibold">{done}</bdi></p><p className="mt-2 text-sm font-semibold text-terra-dark">{t('demo_note')}</p>
-      <a href="#/catalogue" className="btn btn-primary mt-6" onClick={() => setDone(null)}>{t('continue_shop')}</a></div>)
+      <a href={href('/catalogue')} className="btn btn-primary mt-6" onClick={() => setDone(null)}>{t('continue_shop')}</a></div>)
 
   if (!rows.length) return (
-    <div className="wrap py-16 text-center"><h1 className="text-3xl">{t('cart_empty_h')}</h1><p className="mt-2 text-brown-soft">{t('cart_empty_p')}</p><a href="#/catalogue" className="btn btn-primary mt-6">{t('continue_shop')}</a></div>)
+    <div className="wrap py-16 text-center"><h1 className="text-3xl">{t('cart_empty_h')}</h1><p className="mt-2 text-brown-soft">{t('cart_empty_p')}</p><a href={href('/catalogue')} className="btn btn-primary mt-6">{t('continue_shop')}</a></div>)
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault(); const er: Record<string, string> = {}
@@ -53,9 +53,9 @@ export default function Cart() {
           <ul className="card divide-y divide-line">
             {rows.map(({ l, p, fm }) => (
               <li key={l.slug + l.fmt} className="flex gap-3 p-3 sm:gap-4 sm:p-4">
-                <a href={'#/produit/' + p.slug} className="h-24 w-24 shrink-0 overflow-hidden rounded-lg bg-beige-soft" tabIndex={-1} aria-hidden="true"><Jar tone={p.tone} label={false} variant={jarVariant(p)} /></a>
+                <a href={href('/produit/' + p.slug)} className="h-24 w-24 shrink-0 overflow-hidden rounded-lg bg-beige-soft" tabIndex={-1} aria-hidden="true"><Jar tone={p.tone} label={false} variant={jarVariant(p)} /></a>
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <a href={'#/produit/' + p.slug} className="font-semibold hover:text-terra-dark">{p.name[lang]}</a>
+                  <a href={href('/produit/' + p.slug)} className="font-semibold hover:text-terra-dark">{p.name[lang]}</a>
                   <span className="text-sm text-brown-soft">{fm.label[lang]}</span>
                   {room(l.slug) <= 0 && <span role="status" className="text-xs font-semibold text-terra-dark">{t('stock_max')} : <bdi>{p.stock < 20 ? p.stock : 20}</bdi></span>}
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-2">

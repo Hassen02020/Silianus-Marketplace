@@ -8,7 +8,7 @@ import { ProductCard } from '../components/ProductCard'
 
 const PAGE = 6
 export default function Catalog() {
-  const { t, lang, query, go, price, favs } = useApp()
+  const { t, lang, query, go, price, favs, href } = useApp()
   // Paramètres d'URL : toute valeur inconnue ou invalide est ignorée (jamais de clé brute affichée, jamais de liste vide par erreur)
   const rawCat = query.get('cat') || ''; const cat = categories.includes(rawCat) ? rawCat : ''
   const q = query.get('q') || ''
@@ -50,12 +50,12 @@ export default function Catalog() {
 
   return (
     <div className="wrap py-6 sm:py-10">
-      <nav aria-label={t('breadcrumb')} className="text-sm text-brown-soft"><a href="#/" className="hover:underline">{t('crumb_home')}</a> / <span>{t('shop')}</span>{cat && <> / <span>{t('c_' + cat)}</span></>}</nav>
+      <nav aria-label={t('breadcrumb')} className="text-sm text-brown-soft"><a href={href('/')} className="hover:underline">{t('crumb_home')}</a> / <span>{t('shop')}</span>{cat && <> / <span>{t('c_' + cat)}</span></>}</nav>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-3xl sm:text-4xl">{place === 'siliana' ? t('terroir_h') : cat ? t('c_' + cat) : t('shop')}</h1>
         <p className="text-brown-soft" aria-live="polite"><bdi>{list.length}</bdi> {t('results')}</p>
       </div>
-      {place === 'siliana' && <p className="mt-2 max-w-2xl text-brown-soft">{t('terroir_note')} <a href="#/origine" className="font-semibold text-olive underline">{t('origin_rules_link')}</a></p>}
+      {place === 'siliana' && <p className="mt-2 max-w-2xl text-brown-soft">{t('terroir_note')} <a href={href('/origine')} className="font-semibold text-olive underline">{t('origin_rules_link')}</a></p>}
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <button className="btn btn-outline !min-h-11 lg:hidden" aria-haspopup="dialog" onClick={() => setDrawer(true)}><Filter width={18} height={18} />{t('filters')}</button>
         <div className="ms-auto flex items-center gap-2">

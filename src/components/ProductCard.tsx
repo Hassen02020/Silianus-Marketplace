@@ -4,13 +4,13 @@ import { defFormat, producers } from '../data'
 import { Heart, Jar, OriginBadge, Price, Stock, jarVariant, Plus } from '../ui'
 
 export function ProductCard({ p, list }: { p: Product; list?: boolean }) {
-  const { lang, t, favs, toggleFav, add, room } = useApp()
+  const { lang, t, favs, toggleFav, add, room, href } = useApp()
   const f = defFormat(p)
   const fav = favs.includes(p.slug)
   const canAdd = p.stock > 0 && room(p.slug) > 0
   return (
     <article className={'card group relative overflow-hidden transition-shadow duration-200 hover:shadow-lg ' + (list ? 'flex flex-row' : 'flex flex-col')}>
-      <a href={'#/produit/' + p.slug} className={'block ' + (list ? 'w-36 shrink-0 sm:w-48' : '')} aria-label={p.name[lang]} tabIndex={-1}>
+      <a href={href('/produit/' + p.slug)} className={'block ' + (list ? 'w-36 shrink-0 sm:w-48' : '')} aria-label={p.name[lang]} tabIndex={-1}>
         <div className="aspect-square bg-beige-soft"><Jar tone={p.tone} label={false} variant={jarVariant(p)} /></div>
       </a>
       {/* z-20 : le cœur doit rester au-dessus du lien étiré (after:inset-0) du titre, sinon le clic navigue vers la fiche */}
@@ -19,7 +19,7 @@ export function ProductCard({ p, list }: { p: Product; list?: boolean }) {
       <div className="flex flex-1 flex-col gap-2 p-3.5 sm:p-4">
         <div className="flex flex-wrap gap-1.5"><Stock n={p.stock} /></div>
         <h3 className="font-sans text-[15px] font-semibold leading-snug sm:text-base" style={{ fontFamily: 'inherit', letterSpacing: 0 }}>
-          <a href={'#/produit/' + p.slug} className="after:absolute after:inset-0 hover:text-terra-dark focus-visible:outline-offset-0">{p.name[lang]}</a>
+          <a href={href('/produit/' + p.slug)} className="after:absolute after:inset-0 hover:text-terra-dark focus-visible:outline-offset-0">{p.name[lang]}</a>
         </h3>
         <p className="text-[13px] text-brown-soft">{t('by')} {producers[p.producer].name[lang]}</p>
         {list && <div className="hidden sm:block"><OriginBadge o={p.origin} /></div>}

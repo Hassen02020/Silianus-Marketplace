@@ -1,11 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { dict, fmtPrice, type Lang } from './i18n'
 import { cap, findProduct, products } from './data'
+import { buildUrl, locToNeutral, parseUrl, safeDecode, type Loc } from './router'
 
 export interface Line { slug: string; fmt: string; qty: number }
 interface Ctx {
   lang: Lang; setLang: (l: Lang) => void; t: (k: string) => string; price: (n: number) => string
   path: string; query: URLSearchParams; go: (to: string) => void
+  /** URL publique (avec préfixe de langue) d'un chemin neutre : href('/catalogue') → '/catalogue' (FR) ou '/ar/catalogue' (AR). */
+  href: (to: string) => string
   lines: Line[]; add: (slug: string, fmt: string, qty: number) => void; setQty: (slug: string, fmt: string, qty: number) => void; remove: (slug: string, fmt: string) => void; clear: () => void
   /** Quantité encore ajoutable pour ce produit (stock partagé entre tous ses formats). */
   room: (slug: string) => number
@@ -52,40 +55,65 @@ const sanitizePromo = (raw: unknown): string | null => (typeof raw === 'string' 
 const sanitizeLang = (raw: unknown): Lang => (raw === 'ar' ? 'ar' : 'fr')
 const usedOf = (lines: Line[], slug: string) => lines.reduce((a, l) => (l.slug === slug ? a + l.qty : a), 0)
 
-export const readLang = (): Lang => sanitizeLang(readJSON('sil_lang'))
+/** Langue de la page courante (lue dans l'URL) : utilisée par l'écran de secours, indépendant du contexte. */
+export const readLang = (): Lang => (typeof window !== 'undefined' && (window.location.pathname === '/ar' || window.location.pathname.startsWith('/ar/')) ? 'ar' : 'fr')
 export const resetLocalData = () => { for (const k of ['sil_cart', 'sil_favs']) { try { localStorage.removeItem(k) } catch { /* ignore */ } } }
 
-/* ---------- Routage par hash : lecture tolérante ---------- */
-function parseHash() {
-  let h = '/'
-  try { h = window.location.hash.replace(/^#/, '') || '/' } catch { /* ignore */ }
-  const i = h.indexOf('?'); const raw = i >= 0 ? h.slice(0, i) : h; const q = i >= 0 ? h.slice(i + 1) : ''
-  let query: URLSearchParams; try { query = new URLSearchParams(q) } catch { query = new URLSearchParams() }
-  return { path: raw.replace(/\/+$/, '') || '/', query }
+/* ---------- Routage par URL réelle (History API) ---------- */
+export { safeDecode }
+const isBrowser = typeof window !== 'undefined'
+const parseUrlString = (u: string): Loc => { const i = u.indexOf('?'); return parseUrl(i >= 0 ? u.slice(0, i) : u, i >= 0 ? u.slice(i) : '') }
+
+/** Départ côté navigateur : ancienne URL « #/… » → URL propre ; préférence de langue arabe mémorisée → version /ar. */
+export function initialLoc(): Loc {
+  try {
+    if (window.location.hash.startsWith('#/')) window.history.replaceState(null, '', window.location.hash.slice(1))
+    let loc = parseUrl(window.location.pathname, window.location.search)
+    if (loc.lang === 'fr' && sanitizeLang(readJSON('sil_lang')) === 'ar') { window.history.replaceState(null, '', buildUrl(locToNeutral(loc), 'ar')); loc = parseUrl(window.location.pathname, window.location.search) }
+    return loc
+  } catch { return parseUrl('/') }
 }
-export const safeDecode = (s: string) => { try { return decodeURIComponent(s) } catch { return s } }
 
-export function AppProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangS] = useState<Lang>(() => sanitizeLang(readJSON('sil_lang')))
-  const [route, setRoute] = useState(parseHash)
-  const [lines, setLinesS] = useState<Line[]>(() => sanitizeLines(readJSON('sil_cart')))
-  const [favs, setFavs] = useState<string[]>(() => sanitizeFavs(readJSON('sil_favs')))
-  const [promo, setPromo] = useState<string | null>(() => sanitizePromo(readJSON('sil_promo')))
+export function AppProvider({ children, initialUrl }: { children: ReactNode; initialUrl?: string }) {
+  const [route, setRoute] = useState<Loc>(() => (initialUrl !== undefined ? parseUrlString(initialUrl) : isBrowser ? initialLoc() : parseUrl('/')))
+  // Panier, favoris et code promo : état VIDE au premier rendu (identique au HTML pré-rendu), rechargé depuis le stockage juste après.
+  const [lines, setLinesS] = useState<Line[]>([])
+  const [favs, setFavs] = useState<string[]>([])
+  const [promo, setPromo] = useState<string | null>(null)
+  const [ready, setReady] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
-  const pathRef = useRef(route.path)
-  const linesRef = useRef(lines)
+  const routeRef = useRef(route)
+  const linesRef = useRef<Line[]>([])
   const setLines = useCallback((n: Line[]) => { linesRef.current = n; setLinesS(n) }, [])
+  const lang = route.lang
 
-  useEffect(() => { const f = () => { const n = parseHash(); if (n.path !== pathRef.current) window.scrollTo(0, 0); pathRef.current = n.path; setRoute(n) }; window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f) }, [])
+  const apply = useCallback((n: Loc, scroll: boolean) => { if (scroll && n.path !== routeRef.current.path) window.scrollTo(0, 0); routeRef.current = n; setRoute(n) }, [])
+  const push = useCallback((url: string) => { if (url === window.location.pathname + window.location.search) return; window.history.pushState(null, '', url); apply(parseUrl(window.location.pathname, window.location.search), true) }, [apply])
+
+  useEffect(() => {
+    const onPop = () => apply(parseUrl(window.location.pathname, window.location.search), false)
+    const onHash = () => { if (window.location.hash.startsWith('#/')) { window.history.replaceState(null, '', window.location.hash.slice(1)); apply(parseUrl(window.location.pathname, window.location.search), true) } }
+    const onClick = (e: MouseEvent) => {   // liens internes : navigation sans rechargement ; clic droit / Ctrl / nouvel onglet : comportement normal du navigateur
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null; if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return
+      const h = a.getAttribute('href') || ''; if (!h.startsWith('/') || h.startsWith('//')) return
+      e.preventDefault(); push(h)
+    }
+    window.addEventListener('popstate', onPop); window.addEventListener('hashchange', onHash); document.addEventListener('click', onClick)
+    return () => { window.removeEventListener('popstate', onPop); window.removeEventListener('hashchange', onHash); document.removeEventListener('click', onClick) }
+  }, [apply, push])
+  useEffect(() => { setLines(sanitizeLines(readJSON('sil_cart'))); setFavs(sanitizeFavs(readJSON('sil_favs'))); setPromo(sanitizePromo(readJSON('sil_promo'))); setReady(true) }, [setLines])
   useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'; safeSet('sil_lang', JSON.stringify(lang)) }, [lang])
-  useEffect(() => { safeSet('sil_cart', JSON.stringify(lines)) }, [lines])
-  useEffect(() => { safeSet('sil_favs', JSON.stringify(favs)) }, [favs])
-  useEffect(() => { if (promo) safeSet('sil_promo', JSON.stringify(promo)); else safeDel('sil_promo') }, [promo])
+  useEffect(() => { if (ready) safeSet('sil_cart', JSON.stringify(lines)) }, [ready, lines])
+  useEffect(() => { if (ready) safeSet('sil_favs', JSON.stringify(favs)) }, [ready, favs])
+  useEffect(() => { if (!ready) return; if (promo) safeSet('sil_promo', JSON.stringify(promo)); else safeDel('sil_promo') }, [ready, promo])
   useEffect(() => { if (!toast) return; const id = setTimeout(() => setToast(null), 2600); return () => clearTimeout(id) }, [toast])
 
   const t = useCallback((k: string) => dict[lang][k] ?? k, [lang])
   const price = useCallback((n: number) => fmtPrice(n, lang), [lang])
-  const go = useCallback((to: string) => { window.location.hash = to }, [])
+  const href = useCallback((to: string) => buildUrl(to, lang), [lang])
+  const go = useCallback((to: string) => push(buildUrl(to, routeRef.current.lang)), [push])
+  const setLang = useCallback((l: Lang) => { safeSet('sil_lang', JSON.stringify(l)); if (l !== routeRef.current.lang) push(buildUrl(locToNeutral(routeRef.current), l)) }, [push])
   const notify = useCallback((m: string) => setToast(m), [])
 
   const add = useCallback((slug: string, fmt: string, qty: number) => {
@@ -111,8 +139,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const room = useCallback((slug: string) => { const p = findProduct(slug); return p ? Math.max(0, cap(p) - usedOf(lines, slug)) : 0 }, [lines])
 
   const value = useMemo<Ctx>(() => ({
-    lang, setLang: setLangS, t, price, path: route.path, query: route.query, go, lines, add, setQty, remove, clear, room, promo, applyPromo, removePromo,
+    lang, setLang, t, price, path: route.path, query: route.query, go, href, lines, add, setQty, remove, clear, room, promo, applyPromo, removePromo,
     count: lines.reduce((a, l) => a + l.qty, 0), favs, toggleFav: (s) => setFavs((f) => (f.includes(s) ? f.filter((x) => x !== s) : [...f, s])), toast, notify,
-  }), [lang, t, price, route, go, lines, add, setQty, remove, clear, room, promo, applyPromo, removePromo, favs, toast, notify])
+  }), [lang, t, price, route, go, href, setLang, lines, add, setQty, remove, clear, room, promo, applyPromo, removePromo, favs, toast, notify])
   return <C.Provider value={value}>{children}</C.Provider>
 }

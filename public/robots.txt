@@ -1,0 +1,4 @@
+# PROTOTYPE : données fictives, ne pas indexer.
+# À remplacer par un robots.txt de production (avec Sitemap:) quand des données réelles validées seront publiées.
+User-agent: *
+Disallow: /

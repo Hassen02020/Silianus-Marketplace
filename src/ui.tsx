@@ -1,4 +1,4 @@
-import type { ReactNode, SVGProps } from 'react'
+import { useEffect, useState, type ReactNode, type SVGProps } from 'react'
 import { createPortal } from 'react-dom'
 import { useApp } from './store'
 import { useModal } from './useModal'
@@ -85,11 +85,17 @@ export const Price = ({ v, old, big }: { v: number; old?: number; big?: boolean 
 }
 
 /** Rend ses enfants directement dans <body> : les éléments position:fixed (tiroirs, barre d'achat)
- *  restent ainsi toujours relatifs au viewport, quel que soit le style des ancêtres. */
-export const Portal = ({ children }: { children: ReactNode }) => createPortal(children, document.body)
+ *  restent ainsi toujours relatifs au viewport, quel que soit le style des ancêtres.
+ *  Rendu seulement APRÈS le montage : rien côté serveur (pas de `document`) ni au premier rendu client (hydratation identique). */
+export const Portal = ({ children }: { children: ReactNode }) => {
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
+  return mounted ? createPortal(children, document.body) : null
+}
 
-/** Dialogue modal (menu mobile, filtres) : portail + piège à focus + arrière-plan inerte. */
+/** Dialogue modal (menu mobile, filtres) : portail + piège à focus + arrière-plan inerte.
+ *  Ne s'ouvre qu'après une interaction (donc jamais côté serveur) : portail direct, l'élément existe dès le premier rendu. */
 export function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
   const ref = useModal<HTMLDivElement>(onClose)
-  return <Portal><div ref={ref} tabIndex={-1} className="fixed inset-0 z-40 outline-none lg:hidden" role="dialog" aria-modal="true" aria-label={label}>{children}</div></Portal>
+  return createPortal(<div ref={ref} tabIndex={-1} className="fixed inset-0 z-40 outline-none lg:hidden" role="dialog" aria-modal="true" aria-label={label}>{children}</div>, document.body)
 }

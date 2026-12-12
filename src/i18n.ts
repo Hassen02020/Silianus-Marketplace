@@ -37,6 +37,7 @@ export const dict: Record<Lang, Dict> = {
     org_not_h: 'Ce qui n’est pas affiché', org_not_p: 'Tant que le dossier est incomplet, le produit s’affiche avec « Origine à confirmer » et aucun lieu n’est mentionné, même si le producteur en a déclaré un.',
     org_ctx_h: 'Contexte', org_ctx_p: 'Nos recherches préliminaires n’ont pas trouvé de produit de Siliana bénéficiant d’une AOC ou d’une indication de provenance enregistrée ; le registre officiel doit être consulté avant toute mention de ce type.',
     eng_link: 'Voir les règles',
+    seo_home: 'Prototype de marketplace de produits du terroir tunisien : catalogue de démonstration, données fictives.', seo_shop: 'Catalogue de démonstration : filtres par catégorie, prix, producteur et origine vérifiée. Données fictives.', seo_origin: 'Règles proposées pour vérifier l’origine des produits : justificatifs requis et formulations autorisées. Prototype à valider.', seo_cart: 'Panier de démonstration : aucune commande réelle, aucun paiement.', seo_nf: 'Cette page n’existe pas.', seo_demo: 'Donnée de démonstration fictive.',
     // catalogue
     crumb_home: 'Accueil', shop: 'Boutique', results: 'produit(s)', filters: 'Filtres', category: 'Catégorie', all: 'Toutes',
     price_max: 'Prix maximum', origin_only: 'Origine vérifiée uniquement', in_stock_only: 'En stock uniquement', producer: 'Producteur', any: 'Tous',
@@ -100,6 +101,7 @@ export const dict: Record<Lang, Dict> = {
     org_not_h: 'ما لا يُعرض', org_not_p: 'ما دام الملف غير مكتمل يظهر المنتج بعبارة «المصدر قيد التأكيد» دون ذكر أي مكان، حتى لو صرّح به المنتج.',
     org_ctx_h: 'السياق', org_ctx_p: 'لم تجد أبحاثنا الأولية منتجًا من سليانة يتمتع بتسمية أصل محمية AOC أو بيان منشأ مسجل؛ ويجب الرجوع إلى السجل الرسمي قبل أي ذكر من هذا النوع.',
     eng_link: 'عرض القواعد',
+    seo_home: 'نموذج أولي لسوق منتجات الأرض التونسية: كتالوج تجريبي وبيانات وهمية.', seo_shop: 'كتالوج تجريبي: تصفية حسب الفئة والسعر والمنتج والمصدر الموثق. بيانات وهمية.', seo_origin: 'قواعد مقترحة للتحقق من مصدر المنتجات: الوثائق المطلوبة والصيغ المسموحة. نموذج أولي يحتاج إلى اعتماد.', seo_cart: 'سلة تجريبية: لا طلب حقيقي ولا دفع.', seo_nf: 'هذه الصفحة غير موجودة.', seo_demo: 'بيانات تجريبية وهمية.',
     crumb_home: 'الرئيسية', shop: 'المتجر', results: 'منتج', filters: 'التصفية', category: 'الفئة', all: 'الكل',
     price_max: 'السعر الأقصى', origin_only: 'المصدر الموثق فقط', in_stock_only: 'المتوفر فقط', producer: 'المنتج', any: 'الكل',
     sort: 'الترتيب حسب', sort_pop: 'الأكثر طلبًا', sort_new: 'الأحدث', sort_asc: 'السعر تصاعديًا', sort_desc: 'السعر تنازليًا',

@@ -3,11 +3,11 @@ import { EVIDENCE_KINDS } from '../origin'
 
 /** Règles de vérification de l'origine appliquées par le prototype (proposition, à faire valider). */
 export default function OriginInfo() {
-  const { t } = useApp()
+  const { t, href } = useApp()
   const required = ['producer_card', 'raw_material|local_attestation', 'sanitary']
   return (
     <div className="wrap max-w-3xl py-8 sm:py-12">
-      <nav aria-label={t('breadcrumb')} className="text-sm text-brown-soft"><a href="#/" className="hover:underline">{t('crumb_home')}</a> / <span>{t('org_h')}</span></nav>
+      <nav aria-label={t('breadcrumb')} className="text-sm text-brown-soft"><a href={href('/')} className="hover:underline">{t('crumb_home')}</a> / <span>{t('org_h')}</span></nav>
       <h1 className="mt-2 text-3xl sm:text-4xl">{t('org_h')}</h1>
       <p role="note" className="mt-4 rounded-lg border-[1.5px] border-terra-dark bg-beige-soft p-4 font-semibold text-brown">{t('org_banner')}</p>
       <section className="mt-8" aria-labelledby="def"><h2 id="def" className="text-2xl">{t('org_def_h')}</h2><p className="mt-2 text-brown-soft">{t('org_def_p')}</p>
