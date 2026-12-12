@@ -40,12 +40,20 @@ Activer la compression gzip ou brotli (le JavaScript passe de ≈ 303 ko à ≈ 
 ## Origine des produits (`src/origin.ts`)
 Le statut « origine vérifiée » n'est **jamais saisi : il est calculé** à partir des justificatifs enregistrés. Règles proposées (à valider par un juriste et les autorités compétentes) : carte de producteur ou registre **et** (origine de la matière première **ou** attestation locale CRDA/GDA/SMSA) **et** autorisation sanitaire, avec un lieu de production déclaré. Le lieu n'est affiché que si l'origine est vérifiée ; aucune mention AOC/IGP/bio/label sans certificat complet et en cours de validité. Tests : `node --test` (voir ci-dessous).
 
+## Back-office — modèle de revente (Lot R1)
+Le back-office (`/admin`, données fictives, permissions simulées dans le navigateur) suit le modèle **achat-revente** : SILIANUS achète à des **fournisseurs qualifiés**, reçoit la marchandise **par lot** (n° de lot, DLC, coût d'achat), vend et expédie. Il n'y a plus de vendeurs tiers, de commissions ni de reversements.
+- Sections : tableau de bord, commandes, clients, produits, catégories, **stocks (par lot, premier périmé / premier sorti)**, **fournisseurs**, **achats et réceptions**, **marges et coûts**, livraisons, promotions, avis, réclamations, contenus, traductions, paramètres, audit, utilisateurs.
+- Rôles : super admin, admin, catalogue, commandes, commercial, **responsable achats**.
+- Invariant : stock d'un produit = somme des mouvements = somme des quantités restantes de ses lots. Une entrée de stock passe par une **réception** (bon d'achat) ; seules les annulations/retours/corrections de sorties déjà enregistrées remettent des unités en lot.
+- **Les coûts d'achat affichés sont des valeurs de DÉMONSTRATION** (hypothèse unique : 60 % du prix de vente). Aucun prix, fournisseur ou caractéristique réel n'a été saisi.
+- Données de démonstration : base locale `sil_admin_db_v2` (l'ancienne base `v1`, modèle marketplace, est ignorée).
+
 ## Tests
-Les tests unitaires du modèle d'origine s'exécutent sans dépendance (Node ≥ 22) :
+Tests unitaires du noyau du back-office (Node ≥ 22, aucune dépendance) :
 ```bash
-node --test ../lot3/origin.test.mjs
+pnpm test
 ```
-Les tests navigateur (Playwright, installé globalement, non déclaré dans `package.json`) sont dans les dossiers `lot1/`, `lot2/`, `lot3/` à côté du projet.
+Les tests du modèle d'origine (`../lot3/origin.test.mjs`) et les tests navigateur (Playwright, installé globalement, non déclaré dans `package.json`) restent dans des dossiers voisins du projet.
 
 ## Dépendances
 Exécution : `react`, `react-dom` et 4 paquets de polices auto-hébergées. Aucune autre bibliothèque (UI, formulaires, icônes, dates) : les icônes sont des SVG internes, le routeur et la recherche sont internes.
