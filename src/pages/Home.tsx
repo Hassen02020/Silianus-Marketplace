@@ -62,7 +62,7 @@ export default function Home() {
       ))}
 
       <section className="bg-olive py-10 text-ivory" aria-labelledby="eng">
-        <div className="wrap"><h2 id="eng" className="text-2xl sm:text-3xl">{t('eng_h')}</h2><p className="mt-2 max-w-2xl text-ivory/85">{t('eng_p')}</p></div>
+        <div className="wrap"><h2 id="eng" className="text-2xl sm:text-3xl">{t('eng_h')}</h2><p className="mt-2 max-w-2xl text-ivory/85">{t('eng_p')}</p><a href="#/origine" className="btn mt-4 border-[1.5px] border-ivory text-ivory hover:bg-ivory hover:text-olive-dark">{t('eng_link')}</a></div>
       </section>
 
       <section id="producteurs" className="wrap scroll-mt-40 py-12 sm:py-16" aria-labelledby="prod">

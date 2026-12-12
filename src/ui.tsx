@@ -2,7 +2,8 @@ import type { ReactNode, SVGProps } from 'react'
 import { createPortal } from 'react-dom'
 import { useApp } from './store'
 import { useModal } from './useModal'
-import type { Product } from './data'
+import { placeName, type Product } from './data'
+import { isDemo, originStatus, publicPlace, type ProductOrigin } from './origin'
 
 type P = SVGProps<SVGSVGElement>
 const I = ({ children, ...p }: P & { children: ReactNode }) => (
@@ -67,11 +68,10 @@ export function Stock({ n }: { n: number }) {
   if (n < 8) return <span className="badge bg-[#F3E6C8] text-warn">{t('low_stock')}</span>
   return <span className="badge bg-olive-soft text-ok">{t('in_stock')}</span>
 }
-export function OriginBadge({ o }: { o: Product['origin'] }) {
-  const { t } = useApp()
-  return o === 'verified'
-    ? <span className="badge bg-olive text-ivory"><Shield width={14} height={14} />{t('origin_ok')}</span>
-    : <span className="badge bg-beige-soft text-brown-soft">{t('origin_pending')}</span>
+export function OriginBadge({ o }: { o: ProductOrigin }) {
+  const { t, lang } = useApp(); const st = originStatus(o); const place = publicPlace(o)
+  if (st === 'verified') return <span className="badge bg-olive text-ivory"><Shield width={14} height={14} />{t('origin_ok')}{place ? ' · ' + placeName(place, lang) : ''}{isDemo(o) ? ' ' + t('demo_tag') : ''}</span>
+  return <span className="badge bg-beige-soft text-brown-soft">{st === 'pending' ? t('origin_pending') : t('origin_none')}</span>
 }
 export const Price = ({ v, old, big }: { v: number; old?: number; big?: boolean }) => {
   const { price, t } = useApp()

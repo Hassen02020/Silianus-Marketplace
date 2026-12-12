@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../store'
-import { defFormat, producers, products } from '../data'
+import { defFormat, placeName, producers, products } from '../data'
+import { originStatus, publicPlace } from '../origin'
 import { Heart, Jar, Minus, OriginBadge, Plus, Portal, Price, Star, Stock, jarVariant } from '../ui'
 import { ProductCard } from '../components/ProductCard'
 
@@ -18,7 +19,7 @@ export default function Product({ slug }: { slug: string }) {
   const q = Math.min(qty, Math.max(left, 1))      // quantité réellement proposée
   const blocked = out || left === 0
   const addNow = () => { add(p.slug, f.id, q); setQty(1) }
-  const rows: [string, string][] = [['ingredients', t('demo_val')], ['allergens', t('demo_val')], ['storage', t('demo_val')], ['lot', 'LOT-DEMO-0001'], ['origin', p.origin === 'verified' ? t('origin_ok') : t('origin_pending')]]
+  const rows: [string, string][] = [['ingredients', t('demo_val')], ['allergens', t('demo_val')], ['storage', t('demo_val')], ['lot', 'LOT-DEMO-0001']]
   return (
     <div className="wrap py-6 pb-28 sm:py-10 lg:pb-10">
       <nav aria-label={t('breadcrumb')} className="text-sm text-brown-soft"><a href="#/" className="hover:underline">{t('crumb_home')}</a> / <a href="#/catalogue" className="hover:underline">{t('shop')}</a> / <a href={'#/catalogue?cat=' + p.cat} className="hover:underline">{t('c_' + p.cat)}</a></nav>
@@ -48,6 +49,21 @@ export default function Product({ slug }: { slug: string }) {
           </div>
           {!out && (left === 0 ? <p role="status" className="mt-3 text-sm font-semibold text-terra-dark">{t('stock_reached')}</p> : q >= left && <p role="status" className="mt-3 text-sm font-semibold text-terra-dark">{t('stock_max')} : <bdi>{left}</bdi></p>)}
           <p className="mt-3 text-sm text-brown-soft">{t('delivery_info')}</p>
+
+          <section className="mt-8" aria-labelledby="orig">
+            <h2 id="orig" className="mb-2 text-xl">{t('origin')}</h2>
+            <div className="card space-y-3 p-4">
+              <OriginBadge o={p.origin} />
+              {originStatus(p.origin) === 'verified' && publicPlace(p.origin) ? (
+                <>
+                  <p>{t('origin_place')} : <b>{placeName(publicPlace(p.origin)!, lang)}</b></p>
+                  <div><h3 className="font-sans text-sm font-semibold" style={{ fontFamily: 'inherit', letterSpacing: 0 }}>{t('origin_proofs')}</h3>
+                    <ul className="mt-1 space-y-1 text-sm text-brown-soft">{p.origin.evidence.map((e) => <li key={e.kind + e.ref}>{t('ev_' + e.kind)} — {e.issuer[lang]} · <bdi>{e.issuedOn}</bdi>{e.demo ? ' ' + t('demo_tag') : ''}</li>)}</ul></div>
+                </>
+              ) : <p className="text-brown-soft">{t('origin_not_shown')}</p>}
+              <a href="#/origine" className="inline-block text-sm font-semibold text-olive underline">{t('origin_rules_link')}</a>
+            </div>
+          </section>
 
           <section className="mt-8" aria-labelledby="fi">
             <h2 id="fi" className="mb-2 text-xl">{t('food_info')}</h2>

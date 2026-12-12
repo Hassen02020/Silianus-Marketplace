@@ -31,7 +31,7 @@ export function Header() {
   const [seen, setSeen] = useState(routeKey)
   if (seen !== routeKey) { setSeen(routeKey); if (open) setOpen(false) }   // le menu se referme à chaque navigation
   // Destinations : chaque libellé mène à ce qu'il annonce
-  const links: [string, string][] = [['/catalogue', 'nav_shop'], ['/catalogue?origin=1', 'nav_terroir'], ['/?s=producteurs', 'nav_producers'], ['/catalogue?q=' + encodeURIComponent(t('gift_q')), 'nav_gifts']]
+  const links: [string, string][] = [['/catalogue', 'nav_shop'], ['/catalogue?place=siliana', 'nav_terroir'], ['/?s=producteurs', 'nav_producers'], ['/catalogue?q=' + encodeURIComponent(t('gift_q')), 'nav_gifts']]
   return (
     <>
       <a href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus() }} className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-3">{t('skip')}</a>

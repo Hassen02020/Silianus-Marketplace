@@ -7,6 +7,7 @@ import Home from './pages/Home'
 import Catalog from './pages/Catalog'
 import Product from './pages/Product'
 import Cart from './pages/Cart'
+import OriginInfo from './pages/OriginInfo'
 
 function NotFound() {
   const { t } = useApp()
@@ -17,7 +18,7 @@ function Router() {
   const { path, t, lang } = useApp()
   const slug = path.startsWith('/produit/') && path.length > 9 ? safeDecode(path.slice(9)) : ''
   const product = slug ? findProduct(slug) : undefined
-  const title = path === '/' ? t('title_home') : path === '/catalogue' ? t('shop') : path === '/panier' ? t('cart') : slug ? (product ? product.name[lang] : t('not_found')) : t('nf_h')
+  const title = path === '/' ? t('title_home') : path === '/catalogue' ? t('shop') : path === '/panier' ? t('cart') : path === '/origine' ? t('org_h') : slug ? (product ? product.name[lang] : t('not_found')) : t('nf_h')
   useEffect(() => { document.title = `${title} — ${t('title_suffix')}` }, [title, t])
   // Changement de PAGE : le focus passe au titre (H1) pour les lecteurs d'écran et la navigation clavier
   const first = useRef(true)
@@ -29,6 +30,7 @@ function Router() {
   if (path === '/') view = <Home />
   else if (path === '/catalogue') view = <Catalog />
   else if (path === '/panier') view = <Cart />
+  else if (path === '/origine') view = <OriginInfo />
   else if (path.startsWith('/produit/') && path.length > 9) view = <Product key={path} slug={safeDecode(path.slice(9))} />
   else view = <NotFound />
   return <><Header /><Page>{view}</Page><Footer /><Toast /></>

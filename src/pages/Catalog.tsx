@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useApp } from '../store'
-import { categories, defFormat, producers, products } from '../data'
+import { categories, defFormat, governorates, producers, products } from '../data'
+import { originStatus, publicPlace } from '../origin'
 import { Filter, Grid, List, Modal, X } from '../ui'
 import { matches } from '../search'
 import { ProductCard } from '../components/ProductCard'
@@ -12,6 +13,7 @@ export default function Catalog() {
   const rawCat = query.get('cat') || ''; const cat = categories.includes(rawCat) ? rawCat : ''
   const q = query.get('q') || ''
   const rawProd = query.get('producer') || ''; const prod = Object.prototype.hasOwnProperty.call(producers, rawProd) ? rawProd : ''
+  const rawPlace = query.get('place') || ''; const place = governorates.some((g) => g.id === rawPlace) ? rawPlace : ''
   const originOnly = query.get('origin') === '1'; const stockOnly = query.get('stock') === '1'; const favOnly = query.get('fav') === '1'
   const rawMax = Number(query.get('max')); const maxP = Number.isFinite(rawMax) && rawMax >= 10 && rawMax <= 200 ? rawMax : 200
   const rawSort = query.get('sort') || ''; const sort = ['pop', 'new', 'asc', 'desc'].includes(rawSort) ? rawSort : 'pop'
@@ -19,11 +21,11 @@ export default function Catalog() {
   const set = (k: string, v: string) => { const n = new URLSearchParams(query); if (v) n.set(k, v); else n.delete(k); go('/catalogue' + (n.toString() ? '?' + n : '')) }
   useEffect(() => setShown(PAGE), [query])
   const list = useMemo(() => {
-    let l = products.filter((p) => (!cat || p.cat === cat) && (!prod || p.producer === prod) && (!originOnly || p.origin === 'verified') && (!stockOnly || p.stock > 0) && (!favOnly || favs.includes(p.slug)) && defFormat(p).price <= maxP
+    let l = products.filter((p) => (!cat || p.cat === cat) && (!prod || p.producer === prod) && (!originOnly || originStatus(p.origin) === 'verified') && (!place || publicPlace(p.origin) === place) && (!stockOnly || p.stock > 0) && (!favOnly || favs.includes(p.slug)) && defFormat(p).price <= maxP
       && matches(q, p))
     const by: Record<string, (a: typeof l[0], b: typeof l[0]) => number> = { pop: (a, b) => b.pop - a.pop, new: (a, b) => b.added - a.added, asc: (a, b) => defFormat(a).price - defFormat(b).price, desc: (a, b) => defFormat(b).price - defFormat(a).price }
     return l.sort(by[sort] || by.pop)
-  }, [cat, prod, originOnly, stockOnly, favOnly, favs, maxP, q, sort])
+  }, [cat, prod, place, originOnly, stockOnly, favOnly, favs, maxP, q, sort])
 
   const Filters = (
     <div className="space-y-6">
@@ -36,8 +38,8 @@ export default function Catalog() {
       <div><label htmlFor="max" className="mb-2 flex justify-between font-semibold"><span>{t('price_max')}</span><bdi className="text-olive">{price(maxP)}</bdi></label>
         <input id="max" type="range" min={10} max={200} step={5} value={maxP} onChange={(e) => set('max', e.target.value === '200' ? '' : e.target.value)} className="h-11 w-full" /></div>
       <div className="space-y-1">
-        {([['origin', originOnly, 'origin_only'], ['stock', stockOnly, 'in_stock_only']] as const).map(([k, v, l]) => (
-          <label key={k} className="flex min-h-11 cursor-pointer items-center gap-3"><input type="checkbox" className="h-5 w-5 accent-olive" checked={v} onChange={(e) => set(k, e.target.checked ? '1' : '')} />{t(l)}</label>
+        {([['place', place === 'siliana', 'origin_siliana'], ['origin', originOnly, 'origin_only'], ['stock', stockOnly, 'in_stock_only']] as const).map(([k, v, l]) => (
+          <label key={k} className="flex min-h-11 cursor-pointer items-center gap-3"><input type="checkbox" className="h-5 w-5 accent-olive" checked={v} onChange={(e) => set(k, e.target.checked ? (k === 'place' ? 'siliana' : '1') : '')} />{t(l)}</label>
         ))}
       </div>
       <div><label htmlFor="prod" className="mb-2 block font-semibold">{t('producer')}</label>
@@ -50,9 +52,10 @@ export default function Catalog() {
     <div className="wrap py-6 sm:py-10">
       <nav aria-label={t('breadcrumb')} className="text-sm text-brown-soft"><a href="#/" className="hover:underline">{t('crumb_home')}</a> / <span>{t('shop')}</span>{cat && <> / <span>{t('c_' + cat)}</span></>}</nav>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-3xl sm:text-4xl">{cat ? t('c_' + cat) : t('shop')}</h1>
+        <h1 className="text-3xl sm:text-4xl">{place === 'siliana' ? t('terroir_h') : cat ? t('c_' + cat) : t('shop')}</h1>
         <p className="text-brown-soft" aria-live="polite"><bdi>{list.length}</bdi> {t('results')}</p>
       </div>
+      {place === 'siliana' && <p className="mt-2 max-w-2xl text-brown-soft">{t('terroir_note')} <a href="#/origine" className="font-semibold text-olive underline">{t('origin_rules_link')}</a></p>}
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <button className="btn btn-outline !min-h-11 lg:hidden" aria-haspopup="dialog" onClick={() => setDrawer(true)}><Filter width={18} height={18} />{t('filters')}</button>
         <div className="ms-auto flex items-center gap-2">
