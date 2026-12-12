@@ -1,0 +1,37 @@
+@import "@fontsource-variable/fraunces";
+@import "@fontsource-variable/source-sans-3";
+@import "@fontsource/noto-naskh-arabic/400.css";
+@import "@fontsource/noto-naskh-arabic/700.css";
+@import "@fontsource/ibm-plex-sans-arabic/400.css";
+@import "@fontsource/ibm-plex-sans-arabic/600.css";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { background: #F5F0E5; color: #292820; scroll-behavior: smooth; }
+  body { font-family: "Source Sans 3 Variable", system-ui, sans-serif; font-size: 16px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  html[dir="rtl"] body { font-family: "IBM Plex Sans Arabic", system-ui, sans-serif; line-height: 1.7; }
+  h1, h2, h3 { font-family: "Fraunces Variable", Georgia, serif; font-weight: 600; line-height: 1.15; letter-spacing: -0.01em; }
+  html[dir="rtl"] h1, html[dir="rtl"] h2, html[dir="rtl"] h3 { font-family: "Noto Naskh Arabic", serif; font-weight: 700; letter-spacing: 0; line-height: 1.4; }
+  button, a, summary, select, input { -webkit-tap-highlight-color: transparent; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid #A66A3F; outline-offset: 2px; border-radius: 4px; }
+  input[type=range] { accent-color: #354C35; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+}
+@layer components {
+  .btn { @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md px-5 font-semibold transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply bg-olive text-ivory hover:bg-olive-dark; }
+  .btn-accent { @apply bg-terra-dark text-white hover:bg-[#744626]; }
+  .btn-outline { @apply border-[1.5px] border-olive text-olive hover:bg-olive hover:text-ivory; }
+  .btn-ghost { @apply text-brown hover:bg-beige-soft; }
+  .field { @apply h-12 w-full rounded-md border-[1.5px] border-line bg-white px-3.5 text-base text-brown placeholder:text-brown-soft/70; }
+  .chip { @apply inline-flex min-h-[40px] items-center gap-1.5 rounded-full border-[1.5px] border-line bg-white px-4 text-sm font-medium text-brown transition-colors duration-200 hover:border-olive; }
+  .chip[aria-pressed="true"], .chip.on { @apply border-olive bg-olive text-ivory; }
+  .card { @apply rounded-xl border border-line bg-white shadow-card; }
+  .badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold; }
+  .tag { @apply text-xs font-semibold uppercase tracking-[.12em] text-terra-dark; }
+  .wrap { @apply mx-auto w-full max-w-[1200px] px-4 sm:px-6; }
+}
+.motif { height: 14px; background-image: repeating-linear-gradient(45deg, #A66A3F 0 6px, transparent 6px 12px), repeating-linear-gradient(-45deg, #A66A3F 0 6px, transparent 6px 12px); opacity: .35; }
