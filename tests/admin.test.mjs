@@ -251,3 +251,11 @@ test('Données de démonstration : cohérentes, déterministes, fictives (stock,
   assert.ok(db.purchaseOrders.every((p) => db.suppliers.some((s) => s.id === p.supplierId) && p.lines.every((l) => db.products.find((x) => x.slug === l.slug)?.supplierId === p.supplierId)))
   assert.ok(db.reviews.every((r) => /démo/i.test(r.text))); assert.ok(db.suppliers.every((s) => /exemple|Siliana|Huilerie|Miel|Coop|Domaine/i.test(s.name) || s.id < 'd' || s.name.includes('exemple')))
 })
+
+test('RBAC R3 : stock.writeoff, formats.verify et bundles.edit alignées sur la matrice validée du backend privé', () => {
+  const R3 = { super_admin: ['bundles.edit', 'formats.verify', 'stock.writeoff'], admin: ['bundles.edit', 'formats.verify', 'stock.writeoff'], catalog_manager: ['bundles.edit', 'formats.verify'], order_manager: [], commercial_manager: [], purchasing_manager: ['stock.writeoff'] }
+  for (const r of ROLES) assert.deepEqual(MATRIX[r].filter((p) => ['stock.writeoff', 'formats.verify', 'bundles.edit'].includes(p)).sort(), R3[r], r)
+  for (const a of Object.keys(ACTION_PERM)) assert.ok(!['stock.writeoff', 'formats.verify', 'bundles.edit'].includes(ACTION_PERM[a]), `${a} : aucune action du prototype ne dépend encore de ces permissions`)
+  assert.ok(ALL_PERMS.includes('stock.writeoff') && ALL_PERMS.includes('formats.verify') && ALL_PERMS.includes('bundles.edit'))
+  assert.equal(MATRIX.admin.includes('users.manage'), false); assert.equal(MATRIX.admin.includes('system.reset'), false)
+})
