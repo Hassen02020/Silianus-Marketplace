@@ -10,6 +10,7 @@ export type Perm =
   | 'suppliers.view' | 'suppliers.review' | 'purchases.view' | 'purchases.edit' | 'purchases.receive' | 'margins.view'
   | 'shipping.view' | 'shipping.edit' | 'promotions.view' | 'promotions.edit' | 'reviews.moderate' | 'claims.handle'
   | 'content.edit' | 'translations.edit' | 'settings.view' | 'settings.edit' | 'audit.view' | 'users.manage' | 'system.reset'
+  | 'stock.writeoff' | 'formats.verify' | 'bundles.edit'   // R3 : alignées sur le backend privé (matrice validée) ; pas encore utilisées par une action du prototype
 
 export interface AdminUser { id: string; name: string; email: string; role: Role; active: boolean }
 // Modèle de REVENTE : SILIANUS achète à des fournisseurs qualifiés, stocke par lot, vend et expédie. Aucun vendeur tiers, aucune commission.

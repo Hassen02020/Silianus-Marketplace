@@ -9,15 +9,16 @@ export const ALL_PERMS: Perm[] = [
   'suppliers.view', 'suppliers.review', 'purchases.view', 'purchases.edit', 'purchases.receive', 'margins.view',
   'shipping.view', 'shipping.edit', 'promotions.view', 'promotions.edit', 'reviews.moderate', 'claims.handle',
   'content.edit', 'translations.edit', 'settings.view', 'settings.edit', 'audit.view', 'users.manage', 'system.reset',
+  'stock.writeoff', 'formats.verify', 'bundles.edit',   // R3 : alignées sur le backend (pertes/dommages ; vérification des formats ; coffrets)
 ]
 const not = (...p: Perm[]) => ALL_PERMS.filter((x) => !p.includes(x))
 export const MATRIX: Record<Role, Perm[]> = {
   super_admin: [...ALL_PERMS],
   admin: not('users.manage', 'system.reset'),
-  catalog_manager: ['dashboard.view', 'products.view', 'products.edit', 'products.publish', 'products.origin', 'categories.edit', 'stock.view', 'stock.adjust', 'reviews.moderate', 'translations.edit', 'content.edit'],
+  catalog_manager: ['dashboard.view', 'products.view', 'products.edit', 'products.publish', 'products.origin', 'categories.edit', 'stock.view', 'stock.adjust', 'reviews.moderate', 'translations.edit', 'content.edit', 'formats.verify', 'bundles.edit'],
   order_manager: ['dashboard.view', 'orders.view', 'orders.update', 'orders.cancel', 'orders.export', 'customers.view', 'shipping.view', 'shipping.edit', 'claims.handle', 'stock.view'],
   commercial_manager: ['dashboard.view', 'orders.view', 'customers.view', 'products.view', 'suppliers.view', 'margins.view', 'promotions.view', 'promotions.edit'],
-  purchasing_manager: ['dashboard.view', 'products.view', 'stock.view', 'stock.adjust', 'suppliers.view', 'suppliers.review', 'purchases.view', 'purchases.edit', 'purchases.receive', 'margins.view'],
+  purchasing_manager: ['dashboard.view', 'products.view', 'stock.view', 'stock.adjust', 'suppliers.view', 'suppliers.review', 'purchases.view', 'purchases.edit', 'purchases.receive', 'margins.view', 'stock.writeoff'],
 }
 
 export const can = (u: AdminUser | null | undefined, p: Perm): boolean => !!u && u.active && MATRIX[u.role].includes(p)
